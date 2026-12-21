@@ -43,11 +43,7 @@ pub fn init_test_git_repo(repo_path: &Path) {
 pub fn init_test_git_repo_sha256(repo_path: &Path) {
     run_git(
         repo_path,
-        &[
-            "init",
-            "--object-format=sha256",
-            "--initial-branch=main",
-        ],
+        &["init", "--object-format=sha256", "--initial-branch=main"],
     );
     run_git(repo_path, &["config", "user.name", "Test User"]);
     run_git(repo_path, &["config", "user.email", "test@example.com"]);

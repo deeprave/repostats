@@ -31,9 +31,9 @@
 
 ## 5. Toolchain and final validation
 
-- [ ] 5.1 Check the `rust-version` (MSRV) of the `gix` release chosen in Task 1.1 against `rust-toolchain.toml`'s current `1.100.1` pin, and bump the toolchain only if the MSRV requires it; verify with `rustc --version` against the pin.
-- [ ] 5.2 Run the full validation set (`cargo check --all-targets --all-features`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo fmt --check`, `cargo nextest run`) and verify all pass with both SHA-1 and SHA-256 fixtures in the suite.
-- [ ] 5.3 Run `cargo audit` once more and verify only the previously-accepted unmaintained-crate warnings (`chrono`, `chrono-tz`, `unsafe-libyaml`) remain, with no open vulnerabilities.
+- [x] 5.1 Check the `rust-version` (MSRV) of the `gix` release chosen in Task 1.1 against `rust-toolchain.toml`'s current `1.100.1` pin, and bump the toolchain only if the MSRV requires it; verify with `rustc --version` against the pin. (`gix` 0.91's MSRV is 1.95, below the existing 1.100.1 pin; no toolchain change needed.)
+- [x] 5.2 Run the full validation set (`cargo check --all-targets --all-features`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo fmt --check`, `cargo nextest run`) and verify all pass with both SHA-1 and SHA-256 fixtures in the suite. (All clean; `cargo fmt` needed one pass to reformat the new SHA-256 test files; full suite is 596/596.)
+- [x] 5.3 Run `cargo audit` once more and verify only the previously-accepted unmaintained-crate warnings (`chrono`, `chrono-tz`, `unsafe-libyaml`) remain, with no open vulnerabilities. (0 vulnerabilities; 4 pre-accepted unmaintained-crate warnings: `chrono`, `chrono-tz`, `chrono-tz-build`, `unsafe-libyaml`.)
 
 ## Workflow follow-up
 

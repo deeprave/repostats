@@ -211,10 +211,7 @@ async fn test_short_sha_resolution_sha256() {
     let full_sha = scanner_task.resolve_start_point("HEAD").await.unwrap();
     let short_sha = &full_sha[..12];
 
-    let resolved = scanner_task
-        .resolve_start_point(short_sha)
-        .await
-        .unwrap();
+    let resolved = scanner_task.resolve_start_point(short_sha).await.unwrap();
 
     assert_eq!(
         resolved, full_sha,
