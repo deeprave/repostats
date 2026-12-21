@@ -46,7 +46,7 @@ impl SubscriberStatistics {
 
     pub fn decrement_queue_size(&self) {
         self.queue_size
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
                 if current == 0 {
                     Some(0)
                 } else {

@@ -62,7 +62,6 @@ pub enum PluginError {
     #[error("Notification system error")]
     NotificationError {
         #[from]
-        #[source]
         source: crate::notifications::error::NotificationError,
     },
 

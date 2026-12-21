@@ -491,7 +491,7 @@ impl ScannerManager {
                 let default_template = format!(
                     "{}/checkout/{}/{{commit-id}}",
                     std::env::temp_dir().display(),
-                    &scanner_id
+                    scanner_id
                 );
                 CheckoutManager::with_settings(
                     settings
@@ -506,7 +506,7 @@ impl ScannerManager {
                 let template = format!(
                     "{}/checkout/{}/{{commit-id}}",
                     std::env::temp_dir().display(),
-                    &scanner_id
+                    scanner_id
                 );
                 CheckoutManager::with_settings(
                     template, false, // don't keep files by default

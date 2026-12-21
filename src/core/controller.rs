@@ -74,7 +74,6 @@ pub enum SystemError {
     #[error("Plugin subsystem error")]
     PluginError {
         #[from]
-        #[source]
         source: crate::plugin::error::PluginError,
     },
 }
@@ -333,7 +332,6 @@ mod tests {
         fn test_controller_macro_registration() {
             // Test that the controller! macro works and registers controllers
             // Note: This creates a static registration at compile time
-            use crate::controller;
 
             // Register a test controller using the macro
             controller!(MockController, "macro-test-controller");
