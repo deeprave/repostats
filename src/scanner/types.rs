@@ -329,7 +329,7 @@ impl RepositoryDataBuilder {
             .or_else(|| Some("main".to_string())); // final fallback only if all queries fail
 
         self.is_bare = Some(repo.is_bare());
-        self.is_shallow = Some(repo.is_shallow());
+        self.is_shallow = repo.is_shallow().ok();
         self
     }
 

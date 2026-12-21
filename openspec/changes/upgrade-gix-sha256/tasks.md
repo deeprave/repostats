@@ -1,0 +1,42 @@
+# Tasks
+
+## 1. Dependency upgrade
+
+- [x] 1.1 Bump `gix` to the current release (0.91, or later if newer by implementation time) with features `["blocking-network-client", "sha256"]` in `Cargo.toml`, and verify with `cargo tree -p gix` that the resolved version matches.
+- [x] 1.2 Align `gix-object`, `gix-protocol`, `gix-transport`, and `gix-url` direct requirements in `Cargo.toml` to the versions the chosen `gix` release depends on (do not pick them independently), and verify with `cargo tree -i gix-date` that only one `gix-date` version remains in the resolved graph.
+- [x] 1.3 Remove any duplicated `gix*` entries from `[dev-dependencies]` that are already covered by `[dependencies]`, and verify with `cargo check --all-targets --all-features` that nothing regresses. (No duplicated `gix*` dev-dependencies existed; also bumped `reqwest` 0.12 -> 0.13 to converge the duplicate reqwest/hyper/rustls stack pulled in by the new `gix-transport`.)
+- [x] 1.4 Run `cargo update`, then `cargo audit`, and verify RUSTSEC-2025-0140 (`gix-date`) no longer appears in the report. (0 vulnerabilities; only the 4 pre-accepted unmaintained-crate warnings remain.)
+
+## 2. Fix compiler and lint fallout from the version jump
+
+- [x] 2.1 Run `cargo check --all-targets --all-features` and work through the resulting compiler errors from the `gix` 0.81 -> current API changes, verifying with a clean `cargo check` when done. (Single error: `Repository::is_shallow()` now returns `Result<bool, Error>`; fixed in `src/scanner/types.rs` with `.ok()`, consistent with the field's existing `Option<bool>` semantics.)
+- [x] 2.2 Run `cargo clippy --all-targets --all-features -- -D warnings` and fix any new lint fallout, verifying with a clean run. (No new lint fallout.)
+- [x] 2.3 Run `cargo nextest run` and fix any test failures caused by the API changes (excluding the hex-truncation issues tracked separately in Task Group 3), verifying with a fully passing suite. (589/589 passed, no changes needed.)
+
+## 3. Fix fixed-length hex object ID assumptions
+
+- [ ] 3.1 In `src/scanner/task/git_ops.rs`, replace the `to_hex_with_len(40).to_string()` / `gix::ObjectId::from_hex(...)` round-trip at the reference-resolution site (~line 546) with passing the `ObjectId` directly or using `to_hex()`, and verify with a unit test that resolving a SHA-256 ref returns the full 64-character hex id.
+- [ ] 3.2 In `src/scanner/task/git_ops.rs`, fix the equivalent round-trip at the commit-diff site (~lines 753, 768), and verify diff analysis still passes for an existing SHA-1 fixture.
+- [ ] 3.3 In `src/scanner/task/git_ops.rs`, fix the remaining `to_hex_with_len(40)` call sites used to build `CommitInfo.hash` / `parent_hashes` (~lines 856, 1332, 1342) to use the object's full hex length, and verify with `assert_eq!(hash.len(), id.kind().len_in_hex())` style assertions instead of a hardcoded `40`.
+- [ ] 3.4 Update the hardcoded `40`-length assertions in `src/scanner/task/tests/file_extraction.rs` (lines 283, 287), `src/scanner/tests/manager.rs` (lines 596, 607, 633), and `tests/scanner/repository.rs` (lines 165, 176, 202) to compare against the object's actual hex length rather than a literal `40`, and verify each test still passes against the existing SHA-1 fixtures.
+- [ ] 3.5 Audit `src/scanner/task/tests/diff_analysis.rs`'s `gix::ObjectId::from_hex(...).unwrap()` call sites to confirm they parse full-length hex produced by test helpers (not truncated), and verify by running the diff-analysis test module.
+
+## 4. SHA-256 fixtures and tests
+
+- [ ] 4.1 Add a SHA-256 repository fixture helper (parallel to the existing SHA-1 fixture helper in `src/scanner/task/tests/helpers.rs`, using `git init --object-format=sha256`), and verify it builds a usable repository by opening it with `gix` in a smoke test.
+- [ ] 4.2 Add a commit-traversal test against the SHA-256 fixture (parallel to the existing SHA-1 traversal tests), and verify it enumerates commits correctly with full 64-character hashes.
+- [ ] 4.3 Add a diff-analysis test against the SHA-256 fixture, and verify changed files and change types match the SHA-1-equivalent scenario.
+- [ ] 4.4 Add a file-content-extraction test against the SHA-256 fixture, and verify extracted content matches the expected file content.
+- [ ] 4.5 Add a test exercising `src/plugin/builtin/dump/format.rs`'s short-hash display against a SHA-256 commit hash, and verify the 8-character prefix is a valid prefix of the full 64-character hash.
+
+## 5. Toolchain and final validation
+
+- [ ] 5.1 Check the `rust-version` (MSRV) of the `gix` release chosen in Task 1.1 against `rust-toolchain.toml`'s current `1.100.1` pin, and bump the toolchain only if the MSRV requires it; verify with `rustc --version` against the pin.
+- [ ] 5.2 Run the full validation set (`cargo check --all-targets --all-features`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo fmt --check`, `cargo nextest run`) and verify all pass with both SHA-1 and SHA-256 fixtures in the suite.
+- [ ] 5.3 Run `cargo audit` once more and verify only the previously-accepted unmaintained-crate warnings (`chrono`, `chrono-tz`, `unsafe-libyaml`) remain, with no open vulnerabilities.
+
+## Workflow follow-up
+
+- Confirm the 5 open Dependabot alerts on `gix`/`gix-transport` close automatically once this change's dependency graph reaches `main`; close manually if GitHub does not detect it.
+- Check whether the open Dependabot PRs for `gix-protocol`, `gix-object`, and `gix-url` can be closed as superseded once this change merges.
+- Archive this change after review.
