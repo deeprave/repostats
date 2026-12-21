@@ -270,6 +270,7 @@ async fn test_resolve_revision_method() {
 
     // Create ScannerTask
     let repo = gix::open(repo_path).unwrap();
+    let expected_hex_len = repo.object_hash().len_in_hex();
     let scanner_task = ScannerTask::builder_for_tests(
         "test-scanner".to_string(),
         repo_path.to_string_lossy().to_string(),
@@ -280,11 +281,19 @@ async fn test_resolve_revision_method() {
     // TEST: This should fail because resolve_revision doesn't exist yet
     // Test resolving HEAD
     let head_sha = scanner_task.resolve_revision(Some("HEAD")).await.unwrap();
-    assert_eq!(head_sha.len(), 40, "Should return 40-character SHA");
+    assert_eq!(
+        head_sha.len(),
+        expected_hex_len,
+        "Should return a full-length SHA"
+    );
 
     // Test resolving tag
     let tag_sha = scanner_task.resolve_revision(Some("v1.0")).await.unwrap();
-    assert_eq!(tag_sha.len(), 40, "Should return 40-character SHA for tag");
+    assert_eq!(
+        tag_sha.len(),
+        expected_hex_len,
+        "Should return a full-length SHA for tag"
+    );
 
     // Test resolving with None (should default to HEAD)
     let default_sha = scanner_task.resolve_revision(None).await.unwrap();

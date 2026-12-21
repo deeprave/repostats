@@ -157,12 +157,18 @@ async fn test_start_point_resolution() {
         .await
         .unwrap();
 
+    // Determine the repository's actual object hash length (SHA-1 or SHA-256)
+    // rather than assuming a fixed 40-character SHA-1 length.
+    let repo_for_hash_kind = gix::open(current_dir.as_path()).unwrap();
+    let expected_hex_len = repo_for_hash_kind.object_hash().len_in_hex();
+
     // Test resolving HEAD commit
     match scanner_task.resolve_start_point("HEAD").await {
         Ok(commit_id) => {
-            // Should resolve to a valid commit SHA
-            assert!(
-                commit_id.len() >= 40,
+            // Should resolve to a valid, full-length commit SHA
+            assert_eq!(
+                commit_id.len(),
+                expected_hex_len,
                 "Commit ID should be full SHA: {}",
                 commit_id
             );
@@ -173,7 +179,7 @@ async fn test_start_point_resolution() {
     // Test resolving specific commit SHA (use first 8 chars of HEAD)
     let repo = gix::open(current_dir.as_path()).unwrap();
     let head_commit = repo.head().unwrap().peel_to_commit_in_place().unwrap();
-    let full_sha = head_commit.id().to_hex_with_len(40).to_string();
+    let full_sha = head_commit.id().to_hex().to_string();
     let short_sha = &full_sha[..8];
 
     match scanner_task.resolve_start_point(short_sha).await {
@@ -198,8 +204,9 @@ async fn test_start_point_resolution() {
             match scanner_task.resolve_start_point(branch_name).await {
                 Ok(commit_id) => {
                     // Should resolve to same commit as HEAD in this test repo
-                    assert!(
-                        commit_id.len() >= 40,
+                    assert_eq!(
+                        commit_id.len(),
+                        expected_hex_len,
                         "Branch resolution should return full SHA"
                     );
                     assert_eq!(
