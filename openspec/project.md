@@ -43,6 +43,7 @@ Verified state:
   - introducing stable `NotificationService`, `PluginService`, and `QueueService` facades in subsystem `api.rs` modules
   - migrating primary runtime call sites away from raw global-manager access patterns
   - trimming broad public re-exports and compatibility surface where facade adoption made that safe
+  - restoring aligned Rust validation so local hooks and PR checks both enforce `cargo check --all-targets --all-features`, `cargo nextest run`, and strict `cargo clippy`
   - keeping OpenSpec changes in place to describe remaining intended refactors
 
 Interpretation:
@@ -85,13 +86,13 @@ OpenSpec changes that appear materially completed in the active tree:
 - `refactor-gix-repository`
 - `refactor-recursion-methods`
 - `introduce-service-facades`
+- `restore-nextest-validation`
 
 OpenSpec changes that still describe likely next-stage work:
 
 - `separate-cli-from-library`
 - `define-external-plugin-contract`
 - `implement-external-plugin-loading`
-- `restore-nextest-validation`
 
 ## Practical Next Priorities
 
@@ -102,7 +103,6 @@ Recommended priorities:
 - continue narrowing public API exposure from the now-stable subsystem facade boundaries
 - continue separating CLI-facing concerns from the reusable library surface
 - define and implement the external plugin contract deliberately, after the internal library boundary is clearer
-- restore or adopt the preferred nextest validation workflow on top of the now clean `cargo test` and `clippy` baseline
 
 ## Guidance For Ongoing Updates
 

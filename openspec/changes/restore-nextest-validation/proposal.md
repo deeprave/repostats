@@ -1,14 +1,14 @@
 ## Why
 
-The recovered baseline is now buildable and testable with `cargo test`, but local and CI validation are not aligned. `cargo nextest` is temporarily disabled in pre-commit, `clippy` is not enforced locally, and the PR workflow does not yet run the same quality gates we want for routine development.
+The project can now run `cargo nextest` successfully, but local and CI validation are still not aligned. Pre-commit still has `cargo nextest` and `cargo clippy` disabled, and the PR workflow does not yet enforce the same Rust quality gates we want for routine development.
 
 ## What Changes
 
-- Restore `cargo nextest` as a working validation path by fixing or adapting tests that are not robust under `nextest`.
-- Re-enable the local `cargo nextest` pre-commit hook once the suite is stable.
-- Re-enable the local `cargo clippy` pre-commit hook so local validation matches intended CI quality checks more closely.
+- Re-enable the local `cargo nextest` pre-commit hook now that the suite is working.
+- Re-enable the local `cargo clippy` pre-commit hook so local validation matches intended CI quality checks.
 - Add explicit `cargo clippy` and `cargo nextest` steps to the PR workflow.
-- Review and update project dependencies as needed, then rerun validation and address any regressions caused by newer versions or stricter tooling.
+- Align the documented validation path around `cargo check`, `cargo nextest`, and strict `clippy`.
+- Keep the change focused on validation configuration rather than dependency churn or unrelated test refactors unless a concrete failure blocks the validation path.
 
 ## Capabilities
 
@@ -20,5 +20,5 @@ The recovered baseline is now buildable and testable with `cargo test`, but loca
 
 ## Impact
 
-- Affected code: `.pre-commit-config.yaml`, `.github/workflows/pr.yml`, failing tests under `src/`, and dependency declarations in `Cargo.toml`.
-- Affected systems: local developer workflow, PR validation, Rust linting, test execution, and dependency maintenance.
+- Affected code: `.pre-commit-config.yaml`, `.github/workflows/pr.yml`, and any validation-related project documentation.
+- Affected systems: local developer workflow, PR validation, Rust linting, and test execution.

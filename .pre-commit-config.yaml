@@ -27,15 +27,13 @@ repos:
           types: [ rust ]
           pass_filenames: false
 
-#        - id: cargo-clippy
-#          name: cargo clippy
-#          entry: cargo clippy
-#          language: system
-#          types: [ rust ]
-#          pass_filenames: false
-#          args: [ "--", "-D", "warnings" ]
-#          Temporarily disabled pending fixup in
-#          openspec/changes/restore-nextest-validation.
+        - id: cargo-clippy
+          name: cargo clippy
+          entry: cargo clippy
+          language: system
+          types: [ rust ]
+          pass_filenames: false
+          args: [ "--all-targets", "--all-features", "--", "-D", "warnings" ]
 
         - id: cargo-check
           name: cargo check
@@ -43,13 +41,12 @@ repos:
           language: system
           types: [ rust ]
           pass_filenames: false
+          args: [ "--all-targets", "--all-features" ]
 
-#        - id: cargo-test
-#          name: cargo nextest
-#          entry: cargo nextest
-#          language: system
-#          types: [ rust ]
-#          pass_filenames: false
-#          args: ["run", "--workspace"]
-#          Temporarily disabled pending fixup in
-#          openspec/changes/restore-nextest-validation.
+        - id: cargo-nextest
+          name: cargo nextest
+          entry: cargo nextest
+          language: system
+          types: [ rust ]
+          pass_filenames: false
+          args: [ "run" ]

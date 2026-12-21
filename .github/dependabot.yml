@@ -19,7 +19,7 @@ updates:
           - "*"
         update-types:
           - "security"
-     dev-dependencies:
+      dev-dependencies:
         dependency-type: "development"
     assignees:
       - "deeprave"

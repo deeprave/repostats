@@ -49,6 +49,9 @@ jobs:
           rustup show active-toolchain
           rustup component add rustfmt clippy
 
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@nextest
+
       - name: Configure Cargo cache
         uses: Swatinem/rust-cache@v2
         with:
@@ -70,12 +73,14 @@ jobs:
 
       - name: Basic build validation
         run: |
-          echo "Running basic build validation across matrix..."
-          # Check main targets (binary-only crate, no library)
-          cargo check --bins --tests --verbose
-        env:
-          # Allow warnings in basic validation - detailed linting will be in step 1.4
-          RUSTFLAGS: "-A warnings"
+          echo "Running cargo check across matrix..."
+          cargo check --all-targets --all-features --verbose
+
+      - name: Run nextest suite
+        run: cargo nextest run
+
+      - name: Run clippy with warnings denied
+        run: cargo clippy --all-targets --all-features -- -D warnings
 
   validate-beta:
     name: Validate (${{ matrix.os }}, beta)
@@ -116,6 +121,4 @@ jobs:
       - name: Basic build validation
         run: |
           echo "Running basic build validation across beta canary..."
-          cargo check --bins --tests --verbose
-        env:
-          RUSTFLAGS: "-A warnings"
+          cargo check --all-targets --all-features --verbose
