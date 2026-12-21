@@ -11,3 +11,4 @@ pub mod git_reference_resolution;
 pub mod helpers;
 pub mod requirements;
 pub mod scan_statistics;
+pub mod sha256_repository;

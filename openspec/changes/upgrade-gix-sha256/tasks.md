@@ -23,11 +23,11 @@
 
 ## 4. SHA-256 fixtures and tests
 
-- [ ] 4.1 Add a SHA-256 repository fixture helper (parallel to the existing SHA-1 fixture helper in `src/scanner/task/tests/helpers.rs`, using `git init --object-format=sha256`), and verify it builds a usable repository by opening it with `gix` in a smoke test.
-- [ ] 4.2 Add a commit-traversal test against the SHA-256 fixture (parallel to the existing SHA-1 traversal tests), and verify it enumerates commits correctly with full 64-character hashes.
-- [ ] 4.3 Add a diff-analysis test against the SHA-256 fixture, and verify changed files and change types match the SHA-1-equivalent scenario.
-- [ ] 4.4 Add a file-content-extraction test against the SHA-256 fixture, and verify extracted content matches the expected file content.
-- [ ] 4.5 Add a test exercising `src/plugin/builtin/dump/format.rs`'s short-hash display against a SHA-256 commit hash, and verify the 8-character prefix is a valid prefix of the full 64-character hash.
+- [x] 4.1 Add a SHA-256 repository fixture helper (parallel to the existing SHA-1 fixture helper in `src/scanner/task/tests/helpers.rs`, using `git init --object-format=sha256`), and verify it builds a usable repository by opening it with `gix` in a smoke test. (`init_test_git_repo_sha256` and `create_test_repository_sha256` added; `test_open_sha256_repository` confirms `repo.object_hash() == gix::hash::Kind::Sha256` with 64-char ids.)
+- [x] 4.2 Add a commit-traversal test against the SHA-256 fixture (parallel to the existing SHA-1 traversal tests), and verify it enumerates commits correctly with full 64-character hashes. (`test_commit_traversal_sha256` in new module `src/scanner/task/tests/sha256_repository.rs`.)
+- [x] 4.3 Add a diff-analysis test against the SHA-256 fixture, and verify changed files and change types match the SHA-1-equivalent scenario. (`test_diff_analysis_sha256`.)
+- [x] 4.4 Add a file-content-extraction test against the SHA-256 fixture, and verify extracted content matches the expected file content. (`test_file_content_extraction_sha256`; also added `test_short_sha_resolution_sha256` and a fixture sanity check `test_fixture_produces_sha256_ids`.)
+- [x] 4.5 Add a test exercising `src/plugin/builtin/dump/format.rs`'s short-hash display against a SHA-256 commit hash, and verify the 8-character prefix is a valid prefix of the full 64-character hash. (`test_compact_format_short_hash_for_sha256_commit`, added to that file's existing `tests` module.)
 
 ## 5. Toolchain and final validation
 

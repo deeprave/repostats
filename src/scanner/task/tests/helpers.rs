@@ -34,6 +34,26 @@ pub fn init_test_git_repo(repo_path: &Path) {
     run_git(repo_path, &["config", "commit.gpgsign", "false"]);
 }
 
+/// Initialize a non-bare SHA-256 git repository for scanner tests with signing disabled.
+///
+/// Parallel to [`init_test_git_repo`], but creates a repository using the
+/// SHA-256 object format (`git init --object-format=sha256`) so scanner
+/// behavior can be verified against 64-character object ids as well as the
+/// default 40-character SHA-1 ones.
+pub fn init_test_git_repo_sha256(repo_path: &Path) {
+    run_git(
+        repo_path,
+        &[
+            "init",
+            "--object-format=sha256",
+            "--initial-branch=main",
+        ],
+    );
+    run_git(repo_path, &["config", "user.name", "Test User"]);
+    run_git(repo_path, &["config", "user.email", "test@example.com"]);
+    run_git(repo_path, &["config", "commit.gpgsign", "false"]);
+}
+
 /// Stage all changes and create an unsigned test commit.
 pub fn commit_all(repo_path: &Path, message: &str) {
     run_git(repo_path, &["add", "."]);
@@ -75,5 +95,24 @@ pub fn create_test_repository() -> (TempDir, gix::Repository) {
     commit_all(repo_path, "Initial commit");
 
     let repo = gix::open(repo_path).expect("Failed to open repository");
+    (temp_dir, repo)
+}
+
+/// Helper to create a SHA-256 test git repository with commits and history.
+///
+/// Parallel to [`create_test_repository`], but using the SHA-256 object
+/// format, so tests can exercise the same scanner behavior against a
+/// repository with 64-character object ids.
+pub fn create_test_repository_sha256() -> (TempDir, gix::Repository) {
+    let temp_dir = TempDir::new().unwrap();
+    let repo_path = temp_dir.path();
+
+    init_test_git_repo_sha256(repo_path);
+
+    // Create initial commit
+    std::fs::write(repo_path.join("file1.txt"), "initial content").unwrap();
+    commit_all(repo_path, "Initial commit");
+
+    let repo = gix::open(repo_path).expect("Failed to open SHA-256 repository");
     (temp_dir, repo)
 }
