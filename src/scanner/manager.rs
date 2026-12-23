@@ -248,7 +248,8 @@ impl ScannerManager {
                 let git_dir = repo.git_dir().to_path_buf();
 
                 // Try to canonicalise to resolve symlinks and normalise
-                let normalised_path = git_dir.canonicalize().unwrap_or_else(|_| git_dir.clone());
+                let normalised_path =
+                    dunce::canonicalize(&git_dir).unwrap_or_else(|_| git_dir.clone());
 
                 Ok((repo, normalised_path))
             }
@@ -370,7 +371,7 @@ impl ScannerManager {
             let path_buf = PathBuf::from(path);
 
             // Try to canonicalize (resolve to absolute path)
-            let absolute_path = match path_buf.canonicalize() {
+            let absolute_path = match dunce::canonicalize(&path_buf) {
                 Ok(p) => p,
                 Err(_) => {
                     // If canonicalize fails, just use the original path
@@ -405,8 +406,7 @@ impl ScannerManager {
 
         // Fallback to canonical git directory path
         let git_dir = repo.git_dir();
-        git_dir
-            .canonicalize()
+        dunce::canonicalize(git_dir)
             .map(|p| p.to_string_lossy().to_string())
             .or_else(|_| Ok(git_dir.to_string_lossy().to_string()))
     }
