@@ -7,8 +7,9 @@
 //! silently truncating them to a 40-character SHA-1-shaped string.
 
 use super::super::ScannerTask;
+use crate::scanner::manager::ScannerManager;
 use crate::scanner::task::tests::helpers::{
-    commit_all, create_test_repository_sha256, init_test_git_repo_sha256,
+    commit_all, create_test_repository_sha256, init_test_git_repo_sha256, rev_parse,
 };
 use crate::scanner::tests::helpers::collect_scan_messages;
 use crate::scanner::types::{ChangeType, ScanMessage, ScanRequires};
@@ -30,6 +31,36 @@ async fn test_open_sha256_repository() {
         repo.object_hash().len_in_hex(),
         64,
         "SHA-256 object ids should be 64 hex characters long"
+    );
+}
+
+/// Discovering and validating a SHA-256 repository through the production
+/// `ScannerManager::validate_repository` path (which uses `gix::discover`,
+/// not `gix::open`) succeeds, including when invoked from a nested working
+/// directory rather than the repository root, and reports the SHA-256
+/// object format.
+#[tokio::test]
+#[serial]
+async fn test_validate_repository_discovers_sha256_repository() {
+    let temp_dir = TempDir::new().unwrap();
+    let repo_path = temp_dir.path();
+
+    init_test_git_repo_sha256(repo_path);
+    std::fs::write(repo_path.join("file1.txt"), "content").unwrap();
+    let nested_dir = repo_path.join("nested").join("dir");
+    std::fs::create_dir_all(&nested_dir).unwrap();
+    commit_all(repo_path, "Initial commit");
+
+    let manager = ScannerManager::create().await;
+
+    let (repo, _git_dir) = manager
+        .validate_repository(&nested_dir, None, None)
+        .expect("Should discover the SHA-256 repository from a nested working directory");
+
+    assert_eq!(
+        repo.object_hash(),
+        gix::hash::Kind::Sha256,
+        "Discovered repository should report the Sha256 object hash kind"
     );
 }
 
@@ -98,10 +129,12 @@ async fn test_diff_analysis_sha256() {
 
     std::fs::write(repo_path.join("README.md"), "# Test\n\nInitial.").unwrap();
     commit_all(repo_path, "Initial commit");
+    let initial_commit_id = rev_parse(repo_path, "HEAD");
 
     std::fs::write(repo_path.join("README.md"), "# Test\n\nUpdated.").unwrap();
     std::fs::write(repo_path.join("new_file.txt"), "new content").unwrap();
     commit_all(repo_path, "Update README and add new_file");
+    let second_commit_id = rev_parse(repo_path, "HEAD");
 
     let repo = gix::open(repo_path).unwrap();
     let scanner_task = ScannerTask::builder_for_tests(
@@ -145,6 +178,41 @@ async fn test_diff_analysis_sha256() {
             commit_context.hash.len(),
             64,
             "Commit context hash should be the full 64-character SHA-256 hex id"
+        );
+    }
+
+    // The second commit's changes must be exercised too, not just the
+    // parent-less root commit, and its parent_hashes must be the full,
+    // untruncated SHA-256 id of the initial commit.
+    let second_commit_changes: Vec<_> = file_changes
+        .iter()
+        .filter(|(_, _, commit_context)| commit_context.hash == second_commit_id)
+        .collect();
+
+    assert!(
+        !second_commit_changes.is_empty(),
+        "Should detect file changes for the second commit, not only the root commit"
+    );
+
+    for (file_path, change_data, commit_context) in &second_commit_changes {
+        match file_path.as_str() {
+            "README.md" => assert_eq!(
+                change_data.change_type,
+                ChangeType::Modified,
+                "README.md should be Modified in the second commit"
+            ),
+            "new_file.txt" => assert_eq!(
+                change_data.change_type,
+                ChangeType::Added,
+                "new_file.txt should be Added in the second commit"
+            ),
+            other => panic!("Unexpected file path in second commit changes: {}", other),
+        }
+
+        assert_eq!(
+            commit_context.parent_hashes,
+            vec![initial_commit_id.clone()],
+            "Second commit's parent_hashes should be the full 64-character SHA-256 id of the initial commit"
         );
     }
 }

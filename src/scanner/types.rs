@@ -329,7 +329,16 @@ impl RepositoryDataBuilder {
             .or_else(|| Some("main".to_string())); // final fallback only if all queries fail
 
         self.is_bare = Some(repo.is_bare());
-        self.is_shallow = repo.is_shallow().ok();
+        self.is_shallow = match repo.is_shallow() {
+            Ok(is_shallow) => Some(is_shallow),
+            Err(e) => {
+                log::warn!(
+                    "Failed to determine whether repository is shallow, assuming not shallow: {}",
+                    e
+                );
+                None
+            }
+        };
         self
     }
 

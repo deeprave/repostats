@@ -50,6 +50,25 @@ pub fn init_test_git_repo_sha256(repo_path: &Path) {
     run_git(repo_path, &["config", "commit.gpgsign", "false"]);
 }
 
+/// Run `git rev-parse <rev>` in a test repository and return the resolved,
+/// full-length object id as a string.
+pub fn rev_parse(repo_path: &Path, rev: &str) -> String {
+    let output = Command::new("git")
+        .args(["rev-parse", rev])
+        .current_dir(repo_path)
+        .output()
+        .expect("Failed to spawn git rev-parse");
+
+    assert!(
+        output.status.success(),
+        "git rev-parse {} failed\nstderr:\n{}",
+        rev,
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    String::from_utf8_lossy(&output.stdout).trim().to_string()
+}
+
 /// Stage all changes and create an unsigned test commit.
 pub fn commit_all(repo_path: &Path, message: &str) {
     run_git(repo_path, &["add", "."]);

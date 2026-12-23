@@ -35,6 +35,13 @@
 - [x] 5.2 Run the full validation set (`cargo check --all-targets --all-features`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo fmt --check`, `cargo nextest run`) and verify all pass with both SHA-1 and SHA-256 fixtures in the suite. (All clean; `cargo fmt` needed one pass to reformat the new SHA-256 test files; full suite is 596/596.)
 - [x] 5.3 Run `cargo audit` once more and verify only the previously-accepted unmaintained-crate warnings (`chrono`, `chrono-tz`, `unsafe-libyaml`) remain, with no open vulnerabilities. (0 vulnerabilities; 4 pre-accepted unmaintained-crate warnings: `chrono`, `chrono-tz`, `chrono-tz-build`, `unsafe-libyaml`.)
 
+## 6. PR review follow-up (post-implementation)
+
+- [x] 6.1 Fix a Windows CI failure in `test_scanner_task_initialization` unrelated to SHA-256: `std::fs::canonicalize()` returns the `\\?\` verbatim-path prefix on Windows, which the test's path-normalization check didn't expect. Switched the three `.canonicalize()` call sites in `src/scanner/manager.rs` to `dunce::canonicalize()` (added as a direct dependency; already present transitively), which resolves paths without the prefix when legal.
+- [x] 6.2 Add a manager-level test (`test_validate_repository_discovers_sha256_repository`) exercising the production `ScannerManager::validate_repository` -> `gix::discover` path (not just `gix::open`) against a SHA-256 fixture, including discovery from a nested working directory, per independent review finding that the SHA-256 tests only exercised `gix::open`.
+- [x] 6.3 Strengthen `test_diff_analysis_sha256` to exercise the second commit's parent-diff path and assert `CommitInfo.parent_hashes` is the full 64-character SHA-256 id of the initial commit, per independent review finding that the test only required root-commit (parent-less) changes.
+- [x] 6.4 Stop silently discarding the error from `Repository::is_shallow()` in `src/scanner/types.rs`'s `RepositoryDataBuilder`; now logs a warning via `log::warn!` before falling back to the existing `Option<bool>` / default-`false` behavior, per independent review finding that a shallow-detection failure was reported identically to "not shallow" with no diagnostic.
+
 ## Workflow follow-up
 
 - Confirm the 5 open Dependabot alerts on `gix`/`gix-transport` close automatically once this change's dependency graph reaches `main`; close manually if GitHub does not detect it.
