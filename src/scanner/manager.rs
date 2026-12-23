@@ -424,7 +424,7 @@ impl ScannerManager {
 
         // Convert to hex string and truncate to configured length for readability
         // SHA256 always produces 64 hex characters, so truncation is always safe
-        let hash_hex = format!("{:x}", hash_result);
+        let hash_hex: String = hash_result.iter().map(|b| format!("{:02x}", b)).collect();
 
         // Ensure we don't exceed the actual hash length (defensive programming)
         let truncate_length = std::cmp::min(Self::SCANNER_ID_HASH_LENGTH, hash_hex.len());
