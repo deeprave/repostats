@@ -543,7 +543,7 @@ impl ScannerTask {
                     })?;
 
             // Get the commit SHA
-            let commit_id = resolved.to_hex_with_len(40).to_string();
+            let commit_id = resolved.to_hex().to_string();
             Ok(commit_id)
         })
         .await
@@ -750,7 +750,7 @@ impl ScannerTask {
         commit: &gix::Commit<'_>,
     ) -> ScanResult<Vec<DiffFileInfo>> {
         let repository_path = self.repository_path().to_string();
-        let commit_id_hex = commit.id().to_hex_with_len(40).to_string();
+        let commit_oid = commit.id().detach();
 
         // Use spawn_blocking for git operations
         tokio::task::spawn_blocking(move || {
@@ -764,26 +764,19 @@ impl ScannerTask {
                 return Ok(vec![]);
             }
 
-            // Use hex string directly to get the commit object
-            let commit_oid = gix::ObjectId::from_hex(commit_id_hex.as_bytes()).map_err(|e| {
-                ScanError::Repository {
-                    message: format!("Invalid commit ID '{}': {}", commit_id_hex, e),
-                }
-            })?;
-
             let commit_obj = repo
                 .find_object(commit_oid)
                 .map_err(|e| ScanError::Repository {
                     message: format!(
                         "Failed to find commit object '{}': {}. Repository may be corrupt.",
-                        commit_id_hex, e
+                        commit_oid, e
                     ),
                 })?;
 
             let commit = commit_obj
                 .try_into_commit()
                 .map_err(|_| ScanError::Repository {
-                    message: format!("Object '{}' is not a commit", commit_id_hex),
+                    message: format!("Object '{}' is not a commit", commit_oid),
                 })?;
 
             // Get parent commits with enhanced handling
@@ -791,18 +784,18 @@ impl ScannerTask {
 
             match parents.len() {
                 0 => {
-                    log::trace!("Processing commit: {}", commit_id_hex);
+                    log::trace!("Processing commit: {}", commit_oid);
                     Self::analyze_initial_commit_files(&repo, &commit)
                 }
                 1 => {
-                    log::trace!("Processing commit: {}", commit_id_hex);
+                    log::trace!("Processing commit: {}", commit_oid);
                     Self::analyze_commit_diff_data(&repo, &commit)
                 }
                 _ => {
                     // Merge commit - analyze diff data
                     log::trace!(
                         "Processing merge commit: {} ({} parents)",
-                        commit_id_hex,
+                        commit_oid,
                         parents.len()
                     );
                     Self::analyze_commit_diff_data(&repo, &commit)
@@ -853,7 +846,7 @@ impl ScannerTask {
                         Err(e) => {
                             log::warn!(
                                 "Failed to decode filename as UTF-8 in commit {}: {} (bytes: {:?}). Using fallback name.",
-                                commit.id().to_hex_with_len(40), e, filename
+                                commit.id(), e, filename
                             );
                             "unknown_file.txt"
                         }
@@ -1329,7 +1322,7 @@ impl ScannerTask {
         })?;
 
         Ok(CommitInfo {
-            hash: commit_id.to_hex_with_len(40).to_string(),
+            hash: commit_id.to_hex().to_string(),
             short_hash: commit_id.to_hex_with_len(8).to_string(),
             author_name: author.name.to_string(),
             author_email: author.email.to_string(),
@@ -1339,7 +1332,7 @@ impl ScannerTask {
             message: message.title.to_string(),
             parent_hashes: commit
                 .parent_ids()
-                .map(|id| id.to_hex_with_len(40).to_string())
+                .map(|id| id.to_hex().to_string())
                 .collect(),
             insertions,
             deletions,

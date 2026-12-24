@@ -457,4 +457,70 @@ mod tests {
         let just_over_hour = Duration::from_secs(3601);
         assert_eq!(format_duration(just_over_hour), "1h0m1.000000s");
     }
+
+    /// The short-hash display logic byte-slices the first 8 characters of
+    /// `CommitInfo::hash`. Verify that still produces a valid, correct
+    /// prefix for a full 64-character SHA-256 hash, not just the
+    /// 40-character SHA-1 hashes used elsewhere in these tests.
+    #[test]
+    fn test_compact_format_short_hash_for_sha256_commit() {
+        use crate::queue::message::MessageHeader;
+        use crate::queue::typed::TypedMessage;
+        use crate::scanner::api::ScanMessage;
+        use crate::scanner::types::CommitInfo;
+        use std::time::SystemTime;
+
+        let sha256_hash =
+            "63a717194b35a37467b30ce02d98f99f2c139035c0b0e939d8178f1cdf5a2145".to_string();
+        assert_eq!(sha256_hash.len(), 64, "fixture hash should be 64 hex chars");
+
+        let parent_sha256_hash =
+            "a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef1234567890abcdef".to_string();
+
+        let commit_info = CommitInfo {
+            hash: sha256_hash.clone(),
+            short_hash: sha256_hash[..8].to_string(),
+            author_name: "Test User".to_string(),
+            author_email: "test@example.com".to_string(),
+            committer_name: "Test User".to_string(),
+            committer_email: "test@example.com".to_string(),
+            timestamp: SystemTime::now(),
+            message: "Test commit".to_string(),
+            parent_hashes: vec![parent_sha256_hash.clone()],
+            insertions: 1,
+            deletions: 0,
+        };
+
+        let typed_msg = TypedMessage {
+            header: MessageHeader {
+                sequence: 1,
+                timestamp: SystemTime::now(),
+                producer_id: "test-scanner".to_string(),
+                message_type: "commit_data".to_string(),
+            },
+            content: ScanMessage::CommitData {
+                scanner_id: "test-scanner".to_string(),
+                timestamp: SystemTime::now(),
+                commit_info,
+            },
+        };
+
+        let output = super::format_compact_typed(&typed_msg, false, false);
+
+        assert!(
+            output.contains(&sha256_hash[..8]),
+            "Output should contain the 8-character prefix of the full SHA-256 hash: {}",
+            output
+        );
+        assert!(
+            !output.contains(&sha256_hash),
+            "Output should not contain the full untruncated 64-character hash: {}",
+            output
+        );
+        assert!(
+            output.contains(&parent_sha256_hash[..8]),
+            "Output should contain the 8-character prefix of the parent SHA-256 hash: {}",
+            output
+        );
+    }
 }
