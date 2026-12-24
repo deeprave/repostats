@@ -1,0 +1,6 @@
+{
+  "model": "upstream-branch",
+  "target_branch": "main",
+  "remote": "origin",
+  "merge_method": "merge"
+}

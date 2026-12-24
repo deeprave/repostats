@@ -1,0 +1,195 @@
+{
+  "$schema": "specle://schemas/skill-index/1.0",
+  "groups": [
+    {
+      "name": "Reference",
+      "skills": [
+        {
+          "name": "explain",
+          "description": "Explain a Specle change's purpose, requirements, approach, and current lifecycle state.",
+          "usage": "Use with a named change when a user wants to understand its intent, implementation direction, kind, status, and next action without changing it."
+        },
+        {
+          "name": "specle",
+          "description": "Describe the installed Specle workflow and skill inventory.",
+          "usage": "Use when a user asks what Specle does, which skills are available, what a skill does, or where to begin."
+        }
+      ]
+    },
+    {
+      "name": "Setup",
+      "skills": [
+        {
+          "name": "convert-sdd",
+          "description": "Convert a project's existing specification-driven development records into Specle.",
+          "usage": "Use as convert-sdd <sdd> to inspect and safely convert a supported or unknown SDD system."
+        },
+        {
+          "name": "onboard",
+          "description": "Establish or refresh a repository's project guidance overlay.",
+          "usage": "Use when project guidance is missing or incomplete; inventory it, ask one question at a time, then write the completed overlay."
+        }
+      ]
+    },
+    {
+      "name": "Coordination",
+      "skills": [
+        {
+          "name": "session",
+          "description": "Start, list, and clean up independent spec worktrees and sessions.",
+          "usage": "Use session new <spec-name>, session list, or session clean <spec-name> for independent work without displacing the current session."
+        },
+        {
+          "name": "specs",
+          "description": "List pending and active Specle specs with next stages.",
+          "usage": "Use to inventory unfinished, selected, unselected, or dependent specs and report their recorded next steps; it never changes lifecycle state."
+        },
+        {
+          "name": "status",
+          "description": "Report the current Specle spec and local worktree state.",
+          "usage": "Use to orient current work: show the selected spec, its lifecycle next action, and a compact Git worktree summary without changing anything."
+        },
+        {
+          "name": "syncspecs",
+          "description": "Synchronise pending Specle inventory records through the configured delivery model.",
+          "usage": "Use to preview, deliver or check changes in the Specle specs and archive without including other work."
+        }
+      ]
+    },
+    {
+      "name": "Discovery",
+      "skills": [
+        {
+          "name": "analyse",
+          "description": "Analyse codebases for guidance drift, technical debt, and risk.",
+          "usage": "Use when a developer asks to understand a codebase, audit risks or technical debt, or refresh project guidance from implementation evidence."
+        }
+      ]
+    },
+    {
+      "name": "Planning",
+      "skills": [
+        {
+          "name": "activate",
+          "description": "Commence a named change using the workflow appropriate to its kind.",
+          "usage": "Use with a named normal change, spike, bugfix, or refactor to begin or resume its applicable workflow."
+        },
+        {
+          "name": "define",
+          "description": "Create or refine evidence-led, unselected change, bugfix, refactor, or spike specs under `.specle/specs/`.",
+          "usage": "Use to define a normal change, bugfix, refactor, or spike without activating or commencing it."
+        },
+        {
+          "name": "design",
+          "description": "Design a normal change's technical implementation.",
+          "usage": "Use after normal requirements exist, especially for M/L/XL or uncertain work, and before task planning."
+        },
+        {
+          "name": "distil",
+          "description": "Derive a spec's proposed capability changes from its planning documents.",
+          "usage": "Use after applicable planning reaches planned to prepare capability changes before build."
+        },
+        {
+          "name": "estimate",
+          "description": "Estimate Specle work complexity and planning depth.",
+          "usage": "Use before implementation to size an active change and decide whether design is warranted; it is advisory and performs no implementation."
+        },
+        {
+          "name": "revise",
+          "description": "Revise changes and plans after accepted feedback.",
+          "usage": "Use when accepted feedback changes requirements, design, or tasks; do not use it for an implementation-only defect."
+        },
+        {
+          "name": "tasks",
+          "description": "Generate task plans from normal changes and designs.",
+          "usage": "Use after normal requirements and any necessary design exist to create or reconcile an ordered TDD task plan; do not infer completed work from a diff."
+        }
+      ]
+    },
+    {
+      "name": "Implementation",
+      "skills": [
+        {
+          "name": "build",
+          "description": "Implement active Specle tasks with TDD.",
+          "usage": "Use for a distilled or building normal change or explicitly named bugfix or refactor; execute its tasks and continue to verification."
+        }
+      ]
+    },
+    {
+      "name": "Quality",
+      "skills": [
+        {
+          "name": "resolve",
+          "description": "Dispatch accepted review decisions to follow-up workflows.",
+          "usage": "Use only after triage has recorded decisions for all current findings; route accepted work without implementing it directly."
+        },
+        {
+          "name": "review",
+          "description": "Review verified implementations for quality and policy compliance.",
+          "usage": "Use only after verification passes to assess implementation quality, guidance compliance, coverage, and security; it records approval or findings but does not implement fixes."
+        },
+        {
+          "name": "triage",
+          "description": "Consolidate review findings into prioritised decisions.",
+          "usage": "Use after local review or with supplied external feedback to deduplicate findings and record decisions without implementing fixes."
+        },
+        {
+          "name": "verify",
+          "description": "Verify implementations against changes and quality gates.",
+          "usage": "Use after implementation tasks are complete and before review; check every requirement and documented gate against current code and tests."
+        }
+      ]
+    },
+    {
+      "name": "Integration",
+      "skills": [
+        {
+          "name": "cancel",
+          "description": "Archive one explicitly named active change as cancelled without claiming delivery.",
+          "usage": "Use with a stable active spec name to end it after required dependency and in-flight cleanup decisions."
+        },
+        {
+          "name": "commit",
+          "description": "Deliver approved Specle work according to project policy.",
+          "usage": "Use after local review approves a change, bugfix, or refactor, or after a spike investigation is ready for delivery, to perform its configured commit, push, and pull-request delivery actions."
+        },
+        {
+          "name": "complete",
+          "description": "Finalise or resume archival delivery for a committed Specle change.",
+          "usage": "Use after committed delivery to archive it on its existing delivery path, request final merge where applicable, or resume the missing finalisation phase."
+        },
+        {
+          "name": "track",
+          "description": "Link Specle work to configured external sources and destinations.",
+          "usage": "Use for explicitly named external imports, source checks, or authorised destination publishing; never write to a source."
+        }
+      ]
+    },
+    {
+      "name": "Alternatives",
+      "skills": [
+        {
+          "name": "bugfix",
+          "description": "Fix bounded defects with abbreviated test-first work.",
+          "usage": "Use for a clear, bounded defect that needs a reproduction and regression test; use change when the work introduces new behaviour or broader scope."
+        },
+        {
+          "name": "refactor",
+          "description": "Restructure code without changing observable behaviour.",
+          "usage": "Use for structural cleanup protected by documented invariants and tests; use change when new behaviour is needed."
+        }
+      ]
+    },
+    {
+      "name": "Reporting",
+      "skills": [
+        {
+          "name": "summary",
+          "description": "Summarise completed Specle work for people.",
+          "usage": "Use only after work is complete to create a human-facing report and copy-ready update; it does not publish externally."
+        }
+      ]
+    }
+  ]
+}

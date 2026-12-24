@@ -1,0 +1,19 @@
+{
+  "$schema": "specle://schemas/change-status/1.0",
+  "kind": "change",
+  "status": "complete",
+  "created_at": 1776222843,
+  "updated_at": 1776222843,
+  "archived_at": 1776222843,
+  "activated_at": 1776222843,
+  "progress": {},
+  "verification": {
+    "status": "passed"
+  },
+  "review": {
+    "status": "passed"
+  },
+  "delivery": null,
+  "relationships": [],
+  "dependencies": []
+}
