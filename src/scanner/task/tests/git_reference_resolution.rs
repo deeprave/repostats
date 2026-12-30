@@ -4,7 +4,8 @@
 
 use super::super::*;
 use super::helpers::*;
-use crate::scanner::types::ScanRequires;
+use crate::core::query::QueryParams;
+use crate::scanner::types::{ScanMessage, ScanRequires};
 use serial_test::serial;
 use std::process::Command;
 use tempfile::TempDir;
@@ -241,4 +242,85 @@ async fn test_complex_git_reference_patterns() {
             "Tag and branch should resolve to different commits"
         );
     }
+}
+
+/// Scanning from an annotated tag must peel through the tag object to the
+/// commit it points at, exercised through the real production scan path
+/// (`scan_commits_with_query`), not by calling reference resolution directly.
+#[tokio::test]
+#[serial]
+async fn test_scan_from_annotated_tag_peels_to_commit() {
+    let (_temp_dir, repo) = create_test_repository();
+    let repo_path = repo.path().to_path_buf();
+
+    // Create an annotated tag, which points at a tag object rather than the
+    // commit directly, unlike a lightweight tag.
+    Command::new("git")
+        .args(["tag", "-a", "v1.0-annotated", "-m", "Annotated release tag"])
+        .current_dir(&repo_path)
+        .output()
+        .unwrap();
+
+    let expected_head_sha = {
+        let scanner_task = ScannerTask::builder_for_tests(
+            "test-scanner".to_string(),
+            repo_path.to_string_lossy().to_string(),
+            repo.clone(),
+        )
+        .with_requirements(ScanRequires::COMMITS)
+        .build();
+        scanner_task.resolve_start_point("HEAD").await.unwrap()
+    };
+
+    let scanner_task = ScannerTask::builder_for_tests(
+        "test-scanner".to_string(),
+        repo_path.to_string_lossy().to_string(),
+        repo,
+    )
+    .with_requirements(ScanRequires::COMMITS)
+    .build();
+
+    let query_params = QueryParams::default().with_git_ref(Some("v1.0-annotated".to_string()));
+
+    let messages = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let messages_clone = messages.clone();
+    let message_handler = move |message: ScanMessage| {
+        let messages_clone = messages_clone.clone();
+        Box::pin(async move {
+            messages_clone.lock().unwrap().push(message);
+            Ok(())
+        })
+    };
+
+    scanner_task
+        .scan_commits_with_query(Some(&query_params), message_handler)
+        .await
+        .expect("Scanning from an annotated tag should succeed by peeling to its commit");
+
+    let messages = messages.lock().unwrap();
+    let scan_completed = messages
+        .iter()
+        .find_map(|msg| match msg {
+            ScanMessage::ScanCompleted { stats, .. } => Some(stats),
+            _ => None,
+        })
+        .expect("Should have a scan completion message");
+
+    assert_eq!(
+        scan_completed.total_commits, 1,
+        "Should walk exactly the one commit the annotated tag points at"
+    );
+
+    let commit_sha = messages
+        .iter()
+        .find_map(|msg| match msg {
+            ScanMessage::CommitData { commit_info, .. } => Some(commit_info.hash.clone()),
+            _ => None,
+        })
+        .expect("Should have a commit message for the tagged commit");
+
+    assert_eq!(
+        commit_sha, expected_head_sha,
+        "The annotated tag should resolve to the commit it points at, not the tag object"
+    );
 }

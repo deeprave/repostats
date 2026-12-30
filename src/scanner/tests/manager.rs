@@ -7,8 +7,7 @@ use crate::notifications::api::ScanEventType;
 use crate::scanner::manager::ScannerManager;
 use crate::scanner::task::tests::helpers::{commit_all, init_test_git_repo, run_git};
 use crate::scanner::tests::helpers::{collect_scan_messages, scan_and_capture_messages};
-use crate::scanner::types::{ScanMessage, ScanStats};
-use std::time::SystemTime;
+use crate::scanner::types::ScanMessage;
 
 #[tokio::test]
 async fn test_scanner_manager_creation() {
@@ -451,49 +450,6 @@ async fn test_commit_traversal_and_message_creation() {
 }
 
 #[tokio::test]
-#[ignore = "slow"]
-async fn test_queue_message_publishing() {
-    // GREEN: Test that queue message publishing works correctly
-    let manager = ScannerManager::create().await;
-    let current_dir = std::env::current_dir().unwrap();
-    let current_path = current_dir.to_string_lossy();
-
-    let scanner_task = manager
-        .create_scanner(&current_path, None, None)
-        .await
-        .unwrap();
-
-    // Create test messages
-    let messages = vec![ScanMessage::ScanCompleted {
-        scanner_id: scanner_task.scanner_id().to_string(),
-        timestamp: SystemTime::now(),
-        stats: ScanStats {
-            total_commits: 1,
-            total_files_changed: 0,
-            total_insertions: 0,
-            total_deletions: 0,
-            scan_duration: std::time::Duration::from_secs(1),
-        },
-    }];
-
-    // Publish messages - should succeed now
-    let result = scanner_task.publish_messages(messages).await;
-
-    assert!(result.is_ok(), "Message publishing should succeed");
-
-    // Test with actual scan results
-    let scan_messages = scan_and_capture_messages(&scanner_task)
-        .await
-        .expect("Should capture scan messages for testing");
-    let publish_result = scanner_task.publish_messages(scan_messages).await;
-
-    assert!(
-        publish_result.is_ok(),
-        "Publishing scan results should succeed"
-    );
-}
-
-#[tokio::test]
 async fn test_scanner_event_publishing() {
     // GREEN: Test that scanner event publishing works correctly
     let manager = ScannerManager::create().await;
@@ -529,51 +485,6 @@ async fn test_scanner_event_publishing() {
             .await;
         assert!(result.is_ok(), "Should be able to publish all event types");
     }
-}
-
-#[tokio::test]
-async fn test_scanner_queue_event_subscription() {
-    // GREEN: Test that scanner can subscribe to queue events (basic test)
-    let manager = ScannerManager::create().await;
-    let current_dir = std::env::current_dir().unwrap();
-    let current_path = current_dir.to_string_lossy();
-
-    let scanner_task = manager
-        .create_scanner(&current_path, None, None)
-        .await
-        .unwrap();
-
-    // Test that scanner can subscribe to queue started events
-    let _receiver = scanner_task.subscribe_to_queue_events().await;
-
-    // Just test that subscription works - actual event handling is complex
-    assert!(
-        _receiver.is_ok(),
-        "Scanner should be able to subscribe to queue events"
-    );
-}
-
-#[tokio::test]
-async fn test_scanner_shutdown_via_events() {
-    // GREEN: Test that scanner can be shut down gracefully via system events
-    let manager = ScannerManager::create().await;
-    let current_dir = std::env::current_dir().unwrap();
-    let current_path = current_dir.to_string_lossy();
-
-    let scanner_task = manager
-        .create_scanner(&current_path, None, None)
-        .await
-        .unwrap();
-
-    // Test that scanner correctly handles shutdown event timeout
-    let shutdown_handled = scanner_task
-        .handle_shutdown_event(std::time::Duration::from_millis(100))
-        .await
-        .unwrap();
-    assert!(
-        !shutdown_handled,
-        "Scanner should return false on shutdown event timeout"
-    );
 }
 
 #[tokio::test]
@@ -670,61 +581,6 @@ async fn test_start_point_resolution() {
             );
         }
         Err(e) => panic!("Wrong error type for invalid reference: {:?}", e),
-    }
-}
-
-#[tokio::test]
-async fn test_content_reconstruction_api() {
-    // GREEN: Test content reconstruction API exists and validates parameters correctly
-    let manager = ScannerManager::create().await;
-    let current_dir = std::env::current_dir().unwrap();
-    let current_path = current_dir.to_string_lossy();
-
-    let scanner_task = manager
-        .create_scanner(&current_path, None, None)
-        .await
-        .unwrap();
-
-    // Get HEAD commit for testing
-    let head_sha = scanner_task.resolve_start_point("HEAD").await.unwrap();
-
-    // Test with invalid commit SHA - should error properly
-    let invalid_sha = "0000000000000000000000000000000000000000";
-    match scanner_task
-        .read_current_file_content("any_file.rs", invalid_sha)
-        .await
-    {
-        Ok(_) => panic!("Should not work with invalid commit SHA"),
-        Err(crate::scanner::error::ScanError::Repository { message }) => {
-            assert!(
-                message.contains("not found")
-                    || message.contains("invalid")
-                    || message.contains("Failed to"),
-                "Error should indicate invalid commit: {}",
-                message
-            );
-        }
-        Err(e) => panic!("Wrong error type for invalid commit: {:?}", e),
-    }
-
-    // Test API method exists with valid commit (functionality test)
-    // The actual file content reconstruction logic is simplified for initial implementation
-    match scanner_task
-        .read_current_file_content("README.md", &head_sha)
-        .await
-    {
-        Ok(_) => {
-            // API works - content reconstruction succeeded
-        }
-        Err(crate::scanner::error::ScanError::Repository { message }) => {
-            // Expected for files that don't exist in current working directory
-            assert!(
-                message.contains("not found"),
-                "Should indicate file not found: {}",
-                message
-            );
-        }
-        Err(e) => panic!("Unexpected error type: {:?}", e),
     }
 }
 

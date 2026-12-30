@@ -1,0 +1,13 @@
+{
+  "$schema": "specle://schemas/review-findings/1.0",
+  "sources": [
+    {
+      "id": "bugfix-review-1",
+      "performed_at": 1798626771,
+      "reviewer": "independent-agent",
+      "diff_fingerprint": "git diff HEAD -- src/scanner/task/git_ops.rs, plus new file src/scanner/task/tests/incremental_publish.rs",
+      "verdict": "APPROVE"
+    }
+  ],
+  "items": []
+}

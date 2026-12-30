@@ -162,17 +162,6 @@ impl ScannerTaskBuilder {
 }
 
 impl ScannerTask {
-    /// Create a new ScannerTask with repository (for test compatibility)
-    #[cfg(test)]
-    #[allow(dead_code)]
-    pub fn new_with_repository(
-        scanner_id: String,
-        repository_path: String,
-        repository: gix::Repository,
-    ) -> Self {
-        Self::builder_for_tests(scanner_id, repository_path, repository).build()
-    }
-
     /// Determine if a repository path represents a remote repository
     fn is_remote_path(path: &str) -> bool {
         // Check for explicit URL schemes (git, http, ssh, etc.)
@@ -223,12 +212,6 @@ impl ScannerTask {
     /// Get the requirements for this scanner task
     pub fn requirements(&self) -> ScanRequires {
         self.requirements
-    }
-
-    /// Check if this is a remote repository
-    #[allow(dead_code)]
-    pub fn is_remote(&self) -> bool {
-        self.is_remote
     }
 
     /// Get reference to the checkout manager if available

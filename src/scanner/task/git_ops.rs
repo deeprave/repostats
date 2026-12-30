@@ -7,15 +7,53 @@ use crate::core::query::QueryParams;
 use crate::core::sync::handle_mutex_poison;
 use crate::notifications::api::ScanEventType;
 use crate::scanner::error::{ScanError, ScanResult};
-use crate::scanner::types::{
-    ChangeType, CommitInfo, FileChangeData, RepositoryData, ScanMessage, ScanStats,
-};
+use crate::scanner::types::{ChangeType, CommitInfo, FileChangeData, ScanMessage, ScanStats};
 use gix;
 use log;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
 use super::core::ScannerTask;
+
+/// Resolve a reference (commit SHA, branch name, tag name) to a full commit SHA
+/// against an already-open repository handle, peeling annotated tags and other
+/// non-commit objects to their underlying commit.
+///
+/// Shared by `resolve_start_point` (which opens its own handle for callers with
+/// none in scope) and `scan_commits_with_query`'s hot path (which already holds
+/// one and would otherwise reopen the repository on every non-HEAD scan).
+fn resolve_start_point_on_repo(repo: &gix::Repository, start_point: &str) -> ScanResult<String> {
+    let resolved = repo
+        .rev_parse_single(start_point)
+        .map_err(|e| ScanError::Repository {
+            message: format!("Failed to resolve reference '{}': {}", start_point, e),
+        })?;
+
+    let object = repo
+        .find_object(resolved)
+        .map_err(|e| ScanError::Repository {
+            message: format!("Failed to get object from ref '{}': {}", start_point, e),
+        })?;
+
+    // Peel the object to handle annotated tags and get the underlying commit
+    let commit = object
+        .peel_to_kind(gix::object::Kind::Commit)
+        .map_err(|e| ScanError::Repository {
+            message: format!(
+                "Failed to resolve '{}' to a commit (may be tag, tree, or blob): {}",
+                start_point, e
+            ),
+        })?
+        .try_into_commit()
+        .map_err(|_| ScanError::Repository {
+            message: format!(
+                "Reference '{}' does not ultimately point to a commit",
+                start_point
+            ),
+        })?;
+
+    Ok(commit.id().to_string())
+}
 
 /**
  * Normalize a path by removing redundant separators and current directory components.
@@ -144,30 +182,6 @@ impl ScannerTask {
             SystemTime::UNIX_EPOCH - std::time::Duration::from_secs(abs_seconds)
         }
     }
-    /// Extract repository metadata from the git repository
-    #[allow(dead_code)]
-    pub async fn extract_repository_data(
-        &self,
-        query_params: Option<&QueryParams>,
-        repository: &gix::Repository,
-    ) -> ScanResult<RepositoryData> {
-        let repository_path = self.repository_path().to_string();
-
-        // Extract data from repository synchronously since we have it already
-        let mut builder = RepositoryData::builder()
-            .with_repository(repository_path)
-            .with_repository_info(repository);
-
-        // Add query parameters if provided
-        if let Some(query) = query_params {
-            builder = builder.with_query(query);
-        }
-
-        builder
-            .build()
-            .map_err(|e| ScanError::Repository { message: e })
-    }
-
     /// Scan commits and publish messages incrementally to avoid memory buildup
     pub async fn scan_commits_and_publish_incrementally(&self) -> ScanResult<()> {
         self.scan_commits_and_publish_incrementally_with_query(self.query_params())
@@ -266,75 +280,71 @@ impl ScannerTask {
         };
 
         // Resolve and create commit walk from the starting reference
-        let start_commit = if start_ref != "HEAD" {
-            // Resolve the starting reference and handle annotated tags
-            let start_commit_id =
-                repo.rev_parse_single(start_ref)
+        let start_commit =
+            if start_ref != "HEAD" {
+                // Delegate reference resolution (including annotated-tag peeling) to
+                // resolve_start_point, then look up the resulting commit on this scan's
+                // already-open repository handle. resolve_start_point itself now reuses
+                // this task's cheap thread-local handle internally, so this costs no
+                // extra repository open.
+                let start_commit_sha = self.resolve_start_point(start_ref).await?;
+                // resolve_start_point returns an owned String SHA (its public contract,
+                // relied on by its own test callers), so re-parse and look the commit up
+                // again here rather than returning a borrowed commit tied to a repo
+                // lifetime from a shared helper.
+                let start_commit_id = gix::ObjectId::from_hex(start_commit_sha.as_bytes())
                     .map_err(|e| ScanError::Repository {
-                        message: format!("Failed to resolve reference '{}': {}", start_ref, e),
+                        message: format!(
+                            "Failed to parse resolved commit id '{}': {}",
+                            start_commit_sha, e
+                        ),
                     })?;
-
-            let start_object =
-                repo.find_object(start_commit_id)
+                repo.find_commit(start_commit_id)
                     .map_err(|e| ScanError::Repository {
-                        message: format!("Failed to get object from ref '{}': {}", start_ref, e),
-                    })?;
+                        message: format!(
+                            "Failed to find resolved commit '{}': {}",
+                            start_commit_sha, e
+                        ),
+                    })?
+            } else {
+                match repo.head_commit() {
+                    Ok(commit) => commit,
+                    Err(e) => {
+                        // Check if this is an empty repository (no commits)
+                        if e.to_string().contains("does not have any commits")
+                            || e.to_string().contains("unborn")
+                        {
+                            // Empty repository - send completion with zero stats
+                            message_handler(ScanMessage::ScanCompleted {
+                                scanner_id: self.scanner_id().to_string(),
+                                timestamp: SystemTime::now(),
+                                stats: ScanStats {
+                                    total_commits: 0,
+                                    total_files_changed: 0,
+                                    total_insertions: 0,
+                                    total_deletions: 0,
+                                    scan_duration: scan_start_time
+                                        .elapsed()
+                                        .unwrap_or(std::time::Duration::from_millis(0)),
+                                },
+                            })
+                            .await?;
 
-            // Peel the object to handle annotated tags and get underlying commits
-            start_object
-                .peel_to_kind(gix::object::Kind::Commit)
-                .map_err(|e| ScanError::Repository {
-                    message: format!(
-                        "Failed to resolve '{}' to a commit (may be tag, tree, or blob): {}",
-                        start_ref, e
-                    ),
-                })?
-                .try_into_commit()
-                .map_err(|_| ScanError::Repository {
-                    message: format!(
-                        "Reference '{}' does not ultimately point to a commit",
-                        start_ref
-                    ),
-                })?
-        } else {
-            match repo.head_commit() {
-                Ok(commit) => commit,
-                Err(e) => {
-                    // Check if this is an empty repository (no commits)
-                    if e.to_string().contains("does not have any commits")
-                        || e.to_string().contains("unborn")
-                    {
-                        // Empty repository - send completion with zero stats
-                        message_handler(ScanMessage::ScanCompleted {
-                            scanner_id: self.scanner_id().to_string(),
-                            timestamp: SystemTime::now(),
-                            stats: ScanStats {
-                                total_commits: 0,
-                                total_files_changed: 0,
-                                total_insertions: 0,
-                                total_deletions: 0,
-                                scan_duration: scan_start_time
-                                    .elapsed()
-                                    .unwrap_or(std::time::Duration::from_millis(0)),
-                            },
-                        })
-                        .await?;
+                            // Publish scanner completed event
+                            self.publish_scanner_event(
+                                ScanEventType::Completed,
+                                Some("Empty repository scan completed".to_string()),
+                            )
+                            .await?;
 
-                        // Publish scanner completed event
-                        self.publish_scanner_event(
-                            ScanEventType::Completed,
-                            Some("Empty repository scan completed".to_string()),
-                        )
-                        .await?;
-
-                        return Ok(());
+                            return Ok(());
+                        }
+                        return Err(ScanError::Repository {
+                            message: format!("Failed to get HEAD commit: {}", e),
+                        });
                     }
-                    return Err(ScanError::Repository {
-                        message: format!("Failed to get HEAD commit: {}", e),
-                    });
                 }
-            }
-        };
+            };
 
         let start_commit_id = start_commit.id();
         let walk = start_commit
@@ -522,123 +532,14 @@ impl ScannerTask {
         Ok(())
     }
 
-    /// Resolve start point (commit SHA, branch name, tag name) to full commit SHA
-    #[allow(dead_code)]
+    /// Resolve start point (commit SHA, branch name, tag name) to full commit SHA.
+    /// Peels annotated tags and other non-commit objects to their underlying commit.
     pub async fn resolve_start_point(&self, start_point: &str) -> ScanResult<String> {
-        let repository_path = self.repository_path().to_string();
-        let start_point = start_point.to_string();
-
-        // Use spawn_blocking for potentially blocking git operations
-        tokio::task::spawn_blocking(move || {
-            let repo = open_repository_with_context::<ScanError>(
-                &repository_path,
-                "for reference resolution",
-            )?;
-
-            // Try to resolve the reference
-            let resolved =
-                repo.rev_parse_single(start_point.as_str())
-                    .map_err(|e| ScanError::Repository {
-                        message: format!("Failed to resolve reference '{}': {}", start_point, e),
-                    })?;
-
-            // Get the commit SHA
-            let commit_id = resolved.to_hex().to_string();
-            Ok(commit_id)
-        })
-        .await
-        .map_err(|e| ScanError::Io {
-            message: format!("Failed to execute git operation: {}", e),
-        })?
-    }
-
-    /// Read file content from a specific Git commit
-    ///
-    /// This function reconstructs the file content as it existed at the specified commit,
-    /// using Git's object database rather than the working directory.
-    #[allow(dead_code)]
-    pub async fn read_current_file_content(
-        &self,
-        file_path: &str,
-        commit_sha: &str,
-    ) -> ScanResult<String> {
-        let repository_path = self.repository_path().to_string();
-        let file_path = file_path.to_string();
-        let commit_sha = commit_sha.to_string();
-
-        // Use spawn_blocking for potentially blocking git operations
-        tokio::task::spawn_blocking(move || {
-            let repo = open_repository_with_context::<ScanError>(
-                &repository_path,
-                "for file content access",
-            )?;
-
-            // Parse the commit SHA
-            let commit_oid = gix::ObjectId::from_hex(commit_sha.as_bytes()).map_err(|e| {
-                ScanError::Repository {
-                    message: format!("Invalid commit SHA '{}': {}", commit_sha, e),
-                }
-            })?;
-
-            // Get the commit object
-            let commit_obj = repo
-                .find_object(commit_oid)
-                .map_err(|e| ScanError::Repository {
-                    message: format!("Failed to find commit '{}': {}", commit_sha, e),
-                })?;
-
-            let commit = commit_obj
-                .try_into_commit()
-                .map_err(|e| ScanError::Repository {
-                    message: format!("Object '{}' is not a commit: {}", commit_sha, e),
-                })?;
-
-            // Get the tree for this commit
-            let tree = commit.tree().map_err(|e| ScanError::Repository {
-                message: format!("Failed to get tree for commit '{}': {}", commit_sha, e),
-            })?;
-
-            // Find the file in the tree
-            let file_entry = tree
-                .lookup_entry_by_path(&file_path)
-                .map_err(|e| ScanError::Repository {
-                    message: format!(
-                        "File '{}' not found in commit '{}': {}",
-                        file_path, commit_sha, e
-                    ),
-                })?
-                .ok_or_else(|| ScanError::Repository {
-                    message: format!("File '{}' not found in commit '{}'", file_path, commit_sha),
-                })?;
-
-            // Get the blob object for the file
-            let blob_obj =
-                repo.find_object(file_entry.oid())
-                    .map_err(|e| ScanError::Repository {
-                        message: format!(
-                            "Failed to find blob for file '{}' in commit '{}': {}",
-                            file_path, commit_sha, e
-                        ),
-                    })?;
-
-            let blob = blob_obj
-                .try_into_blob()
-                .map_err(|e| ScanError::Repository {
-                    message: format!("Object for file '{}' is not a blob: {}", file_path, e),
-                })?;
-
-            // Convert blob data to string
-            String::from_utf8(blob.data.to_vec()).map_err(|e| ScanError::Repository {
-                message: format!(
-                    "File '{}' in commit '{}' contains non-UTF-8 data: {}",
-                    file_path, commit_sha, e
-                ),
-            })
-        })
-        .await
-        .map_err(|e| ScanError::Io {
-            message: format!("Failed to execute git operation: {}", e),
-        })?
+        // Reuse this task's cheap thread-local repository handle (a clone, not a
+        // filesystem open) rather than opening a second one, matching the pattern
+        // scan_commits_with_query itself already uses for synchronous git operations.
+        let repo = self.repository();
+        resolve_start_point_on_repo(&repo, start_point)
     }
 
     /// Analyze commit diff and extract real file change information
@@ -1570,53 +1471,6 @@ impl ScannerTask {
             }
         }
         Ok(())
-    }
-
-    /// Resolve a revision (branch, tag, or commit SHA) to a commit SHA
-    /// Moved from CheckoutManager to maintain SRP - Git operations belong in ScannerTask
-    #[allow(dead_code)]
-    pub async fn resolve_revision(&self, revision: Option<&str>) -> ScanResult<String> {
-        let revision_str = revision.unwrap_or("HEAD");
-
-        log::trace!(
-            "resolve_revision: Resolving revision '{}' to commit SHA",
-            revision_str
-        );
-
-        // Use gix to resolve the revision to a commit object
-        let repo = self.repository();
-        let parsed_ref = repo
-            .rev_parse(revision_str)
-            .map_err(|e| ScanError::Repository {
-                message: format!("Failed to resolve revision '{}': {}", revision_str, e),
-            })?;
-
-        let commit_id = parsed_ref.single().ok_or_else(|| ScanError::Repository {
-            message: format!(
-                "Revision '{}' could not be resolved to a single object",
-                revision_str
-            ),
-        })?;
-
-        // Verify the resolved object is actually a commit
-        let commit = repo
-            .find_commit(commit_id)
-            .map_err(|e| ScanError::Repository {
-                message: format!(
-                    "Revision '{}' (SHA: {}) is not a valid commit: {}",
-                    revision_str, commit_id, e
-                ),
-            })?;
-
-        let commit_sha = commit.id().to_string();
-
-        log::trace!(
-            "resolve_revision: Successfully resolved '{}' to commit SHA '{}'",
-            revision_str,
-            commit_sha
-        );
-
-        Ok(commit_sha)
     }
 }
 

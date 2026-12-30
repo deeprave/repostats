@@ -1,18 +1,27 @@
 {
   "$schema": "specle://schemas/change-status/1.0",
   "kind": "change",
-  "status": "defined",
+  "status": "approved",
   "created_at": 1798076411,
-  "updated_at": 1798076411,
-  "activated_at": null,
-  "progress": {},
+  "updated_at": 1798627119,
+  "activated_at": 1798086170,
+  "progress": {
+    "tasks_completed": 33,
+    "tasks_total": 33
+  },
   "verification": {
-    "status": "not-run"
+    "status": "pass"
   },
   "review": {
-    "status": "not-run"
+    "status": "pass"
   },
   "delivery": null,
-  "relationships": [],
+  "relationships": [
+    {
+      "name": "fix-scanner-test-api-review-findings",
+      "type": "bugfix",
+      "delivery": "with-related-change"
+    }
+  ],
   "dependencies": []
 }

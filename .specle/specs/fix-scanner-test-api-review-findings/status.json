@@ -1,0 +1,27 @@
+{
+  "$schema": "specle://schemas/change-status/1.0",
+  "kind": "bugfix",
+  "status": "approved",
+  "created_at": 1798626139,
+  "updated_at": 1798626771,
+  "activated_at": 1798626363,
+  "progress": {
+    "tasks_completed": 4,
+    "tasks_total": 4
+  },
+  "verification": {
+    "status": "pass"
+  },
+  "review": {
+    "status": "pass"
+  },
+  "delivery": null,
+  "relationships": [
+    {
+      "name": "restrict-scanner-test-api",
+      "type": "origin",
+      "delivery": "with-related-change"
+    }
+  ],
+  "dependencies": []
+}
