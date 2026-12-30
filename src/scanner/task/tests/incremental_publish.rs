@@ -7,7 +7,7 @@
 
 use crate::queue::api::get_queue_service;
 use crate::scanner::task::core::ScannerTask;
-use crate::scanner::task::tests::helpers::create_test_repo;
+use crate::scanner::task::tests::helpers::create_test_repository;
 use crate::scanner::types::{ScanMessage, ScanRequires};
 
 #[tokio::test]
@@ -16,8 +16,13 @@ async fn test_scan_commits_and_publish_incrementally_reaches_real_queue() {
     // create_test_scanner_task helper's hardcoded id, since this test filters
     // messages on the real global queue by producer_id and must not collide
     // with any other test that might publish to that same queue.
-    let (_temp_dir, repo) = create_test_repo();
-    let repo_path = repo.git_dir().to_string_lossy().to_string();
+    //
+    // Use create_test_repository (has an initial commit), not create_test_repo
+    // (empty bare repo): an empty repo takes scan_commits_with_query's
+    // empty-repository early-return path and never reaches the CommitData
+    // publishing this test exists to cover.
+    let (_temp_dir, repo) = create_test_repository();
+    let repo_path = repo.path().to_string_lossy().to_string();
     let scanner_task = ScannerTask::builder_for_tests(
         "test-scanner-incremental-publish".to_string(),
         repo_path,
@@ -35,18 +40,25 @@ async fn test_scan_commits_and_publish_incrementally_reaches_real_queue() {
         .await
         .expect("Incremental scan-and-publish should succeed");
 
-    let messages = consumer
-        .read_batch(16)
-        .expect("Should be able to read published messages back from the real queue");
-
-    let own_messages: Vec<_> = messages
-        .iter()
-        .filter(|m| m.header.producer_id == scanner_task.scanner_id())
-        .collect();
+    // Drain all available messages rather than a single bounded read_batch:
+    // the global queue is shared process-wide, so a fixed-size batch could
+    // under cargo test's parallel in-process execution miss or truncate this
+    // scanner's own messages.
+    let mut own_messages = Vec::new();
+    while let Some(message) = consumer
+        .read()
+        .expect("Should be able to read published messages back from the real queue")
+    {
+        if message.header.producer_id == scanner_task.scanner_id() {
+            own_messages.push(message);
+        }
+    }
 
     assert!(
-        !own_messages.is_empty(),
-        "publish_message should have put at least one message on the real queue for this scanner"
+        own_messages.len() >= 2,
+        "Scanning a repository with a commit should publish at least ScanStarted and \
+         ScanCompleted (got {} message(s) for this scanner)",
+        own_messages.len()
     );
 
     let first: ScanMessage = serde_json::from_str(&own_messages[0].data)
@@ -56,10 +68,28 @@ async fn test_scan_commits_and_publish_incrementally_reaches_real_queue() {
         "First message published via the real path should be ScanStarted"
     );
 
+    let has_commit_data = own_messages[1..own_messages.len() - 1].iter().any(|m| {
+        matches!(
+            serde_json::from_str::<ScanMessage>(&m.data),
+            Ok(ScanMessage::CommitData { .. })
+        )
+    });
+    assert!(
+        has_commit_data,
+        "Scanning a repository with a commit should publish at least one CommitData message"
+    );
+
     let last: ScanMessage = serde_json::from_str(&own_messages[own_messages.len() - 1].data)
         .expect("Published message data should deserialize back into a ScanMessage");
-    assert!(
-        matches!(last, ScanMessage::ScanCompleted { .. }),
-        "Last message published via the real path should be ScanCompleted"
-    );
+    match last {
+        ScanMessage::ScanCompleted { stats, .. } => {
+            assert_eq!(
+                stats.total_commits, 1,
+                "Scanning a repository with one commit should report total_commits == 1"
+            );
+        }
+        other => panic!(
+            "Last message published via the real path should be ScanCompleted, got {other:?}"
+        ),
+    }
 }

@@ -4,5 +4,4 @@
 //! fixtures, test data, and helper functions.
 
 pub mod fixtures;
-pub mod scanner_helpers;
 pub mod test_helpers;

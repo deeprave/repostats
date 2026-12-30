@@ -21,6 +21,31 @@
       "reviewer": "independent-agent",
       "diff_fingerprint": "git diff HEAD -- src/scanner/task/core.rs src/scanner/task/git_ops.rs src/scanner/task/queue_ops.rs src/scanner/task/events.rs src/scanner/checkout/manager.rs src/scanner/task/tests/ src/scanner/tests/ tests/scanner_integration.rs src/scanner/task/tests/incremental_publish.rs; fresh ground-up review after review-2's 3 findings were fixed via the linked bugfix fix-scanner-test-api-review-findings",
       "verdict": "APPROVE"
+    },
+    {
+      "id": "antigravity-pr-75",
+      "performed_at": 1798631580,
+      "reviewer": "antigravity",
+      "system": "antigravity",
+      "kind": "external-pr-review",
+      "url": "https://github.com/deeprave/repostats/pull/75",
+      "revision": "c18146a474ad2717ccbd9b91811b9f892714ced8",
+      "diff_fingerprint": "base 487e1822cf638da40c452beb8b9cee9934f7b9d1 -> head c18146a474ad2717ccbd9b91811b9f892714ced8",
+      "verdict": "APPROVE_WITH_COMMENTS"
+    },
+    {
+      "id": "review-4",
+      "performed_at": 1798637000,
+      "reviewer": "independent-agent",
+      "diff_fingerprint": "git diff on top of the pushed chore/restrict-scanner-test-api branch -- src/scanner/task/tests/incremental_publish.rs src/scanner/task/tests/git_reference_resolution.rs src/scanner/api.rs tests/common/scanner_helpers.rs tests/common/mod.rs src/scanner/task/core.rs tests/scanner_integration.rs .agents/project/testing.md; review of task group 8 fixes for the antigravity-pr-75 findings",
+      "verdict": "REQUEST_CHANGES"
+    },
+    {
+      "id": "review-5",
+      "performed_at": 1798637183,
+      "reviewer": "independent-agent",
+      "diff_fingerprint": "git diff on top of the pushed chore/restrict-scanner-test-api branch; re-review of task group 9 fixes (review-4 remediation) plus full regression check",
+      "verdict": "APPROVE"
     }
   ],
   "items": [
@@ -119,13 +144,165 @@
       "route": "prepare-bugfix",
       "dispatch": "completed",
       "outcome": "Dispatched to the same linked bugfix sidecar. test_scan_commits_and_publish_incrementally_reaches_real_queue now constructs its own ScannerTask directly via create_test_repo + ScannerTask::builder_for_tests with the unique id \"test-scanner-incremental-publish\", instead of the shared create_test_scanner_task helper. The shared helper itself is unchanged for its other 12+ call sites. Verified independently by a third review round: confirmed unique id present at src/scanner/task/tests/incremental_publish.rs:22, test still exercises the real publish_message path, still passes."
+    },
+    {
+      "id": "antigravity-pr-75-AGY-1",
+      "source": "antigravity-pr-75",
+      "severity": "P3",
+      "category": "test_coverage",
+      "description": "test_scan_commits_and_publish_incrementally_reaches_real_queue uses create_test_repo() (empty bare repo, zero commits), so scan_commits_with_query takes the empty-repository early-return path and never walks commits or calls publish_message with a CommitData payload. The test only asserts first message is ScanStarted and last is ScanCompleted, so the empty-repo short-circuit passes without exercising commit-walking or CommitData publishing -- the exact path this test was added (in response to review-1-f1) to cover.",
+      "evidence": "src/scanner/task/tests/incremental_publish.rs:19 (create_test_repo call), :52-64 (assertions only check first/last message type); src/scanner/task/tests/helpers.rs:82-88 (create_test_repo definition, gix::init_bare with no commits); src/scanner/task/git_ops.rs:310-341 (empty-repo early-return path, sends only ScanStarted/ScanCompleted with total_commits: 0)",
+      "state": "resolved",
+      "decision": "accept",
+      "route": "revise",
+      "dispatch": "completed",
+      "outcome": "Switched test_scan_commits_and_publish_incrementally_reaches_real_queue from create_test_repo() (empty bare repo) to create_test_repository() (repo with an initial commit); asserts a CommitData message is published and stats.total_commits == 1. Verified: test passes, full suite 595/595."
+    },
+    {
+      "id": "antigravity-pr-75-AGY-2",
+      "source": "antigravity-pr-75",
+      "severity": "P4",
+      "category": "concurrency",
+      "description": "test_scan_commits_and_publish_incrementally_reaches_real_queue reads at most 16 messages via a single consumer.read_batch(16) call from the process-wide global queue singleton, with no #[serial] and no drain loop. Under cargo test's parallel in-process execution, concurrent tests publishing to the global queue could fill or truncate the batch before/within this test's own messages.",
+      "evidence": "src/scanner/task/tests/incremental_publish.rs:13-45 (test body, single read_batch(16) call at line 38); src/queue/api.rs:29-32,75-77 (get_queue_service returns the process-wide static QUEUE_SERVICE)",
+      "state": "resolved",
+      "decision": "accept",
+      "route": "revise",
+      "dispatch": "completed",
+      "outcome": "Replaced the single consumer.read_batch(16) call with a loop draining all available messages via consumer.read(). Verified: test passes, full suite 595/595."
+    },
+    {
+      "id": "antigravity-pr-75-AGY-3",
+      "source": "antigravity-pr-75",
+      "severity": "P4",
+      "category": "test_reliability",
+      "description": "test_scan_from_annotated_tag_peels_to_commit invokes raw Command::new(\"git\") without checking output.status.success() or passing -c tag.gpgsign=false (despite run_git already being imported), and builds a throwaway ScannerTask to call resolve_start_point(\"HEAD\") for its expected commit SHA instead of reading repo.head_commit() directly -- testing resolve_start_point against its own output.",
+      "evidence": "src/scanner/task/tests/git_reference_resolution.rs:258-274 (unchecked Command::new(\"git\") tag creation, then second ScannerTask built solely to call resolve_start_point); src/scanner/task/tests/helpers.rs:13-35 (init_test_git_repo disables commit.gpgsign but not tag.gpgsign)",
+      "state": "resolved",
+      "decision": "accept",
+      "route": "revise",
+      "dispatch": "completed",
+      "outcome": "test_scan_from_annotated_tag_peels_to_commit now creates the annotated tag via run_git with -c tag.gpgsign=false (checked exit status), and computes expected_head_sha directly from repo.head_commit().id().to_string() instead of via a throwaway ScannerTask::resolve_start_point call. Verified: test passes, full suite 595/595."
+    },
+    {
+      "id": "antigravity-pr-75-AGY-4",
+      "source": "antigravity-pr-75",
+      "severity": "P4",
+      "category": "dead_code",
+      "description": "Now that tests/scanner/ has been removed (per review-1-f2), tests/common/scanner_helpers.rs has zero callers anywhere in tests/ while retaining three #[allow(dead_code)] helpers (collect_scan_messages, scan_and_capture_messages, count_commit_messages) that duplicate src/scanner/tests/helpers.rs, and is now the only remaining integration-test reference to the #[doc(hidden)] ScannerTask re-export in src/scanner/api.rs.",
+      "evidence": "tests/common/scanner_helpers.rs:7-53 (three dead-code helpers, zero callers in tests/ confirmed by grep); tests/common/mod.rs:7 (module declaration); src/scanner/api.rs:16-21 (#[doc(hidden)] pub use crate::scanner::task::ScannerTask, documented as exported solely for integration tests)",
+      "state": "resolved",
+      "decision": "accept",
+      "route": "revise",
+      "dispatch": "completed",
+      "outcome": "Removed tests/common/scanner_helpers.rs and its module declaration in tests/common/mod.rs. Confirmed zero remaining references to the #[doc(hidden)] ScannerTask re-export in src/scanner/api.rs after this removal, and removed that re-export too per ADR-0004 (no concrete current consumer). Verified: cargo check --all-targets --all-features clean, full suite 595/595."
+    },
+    {
+      "id": "antigravity-pr-75-AGY-5",
+      "source": "antigravity-pr-75",
+      "severity": "P4",
+      "category": "dead_code",
+      "description": "After removing ScannerTask::is_remote(&self), the is_remote field has zero behavioural readers in src/ -- only the manual Debug impl reads it (suppressing rustc's dead-code warning), and is_remote_path is only called to populate it (plus its own unit test). Runs against ADR-0004's delete-and-reintroduce-later policy for dead code, the premise of this change.",
+      "evidence": "src/scanner/task/core.rs:24 (field declaration), :46 (Debug output), :82,88 (initialization via is_remote_path in from_builder), :166-192 (is_remote_path definition), :235-267 (test_is_remote_path)",
+      "state": "resolved",
+      "decision": "varied",
+      "variation": "User explicitly chose not to remove: remote-repository scanning support is imminent in this project's near-term roadmap, so the field/helper are being kept as deliberate groundwork rather than dead code. Document the field as intentionally retained for upcoming remote-repository support instead of removing it.",
+      "route": "revise",
+      "dispatch": "completed",
+      "outcome": "Did not remove the is_remote field or is_remote_path helper in src/scanner/task/core.rs, per the user's explicit variation (remote-repository scanning support is imminent). Added doc comments on both explaining the intentional retention. Verified: cargo check clean, full suite 595/595."
+    },
+    {
+      "id": "antigravity-pr-75-AGY-6",
+      "source": "antigravity-pr-75",
+      "severity": "P5",
+      "category": "maintainability",
+      "description": "resolve_start_point_on_repo's doc comment still claims it is shared by resolve_start_point (opening its own handle) and scan_commits_with_query's hot path. Both claims became false after commit e10fd97: resolve_start_point now uses self.repository() rather than opening its own handle, scan_commits_with_query calls self.resolve_start_point(start_ref).await? rather than the helper directly, and the helper now has only one caller.",
+      "evidence": "src/scanner/task/git_ops.rs:18-25 (stale doc comment), :285-290 (scan_commits_with_query's hot path, calls self.resolve_start_point), :535-543 (resolve_start_point, now uses self.repository(), and the helper's sole remaining caller)",
+      "state": "decided",
+      "decision": "decline",
+      "rationale": "User explicitly declined: leave the code and comment as is.",
+      "route": null
+    },
+    {
+      "id": "antigravity-pr-75-AGY-7",
+      "source": "antigravity-pr-75",
+      "severity": "P5",
+      "category": "documentation",
+      "description": "The rewritten comment in tests/scanner_integration.rs claims queue event subscription and shutdown are covered in src/scanner/tests/manager.rs and src/scanner/task/tests/*.rs, but this PR removed the methods/tests it refers to (subscribe_to_queue_events, handle_shutdown_event, test_scanner_queue_event_subscription, test_scanner_shutdown_via_events). Separately, .agents/project/testing.md still references the deleted tests/scanner/repository.rs.",
+      "evidence": "tests/scanner_integration.rs:78-82 (stale test-coverage pointer comment); .agents/project/testing.md:12 (reference to deleted tests/scanner/repository.rs)",
+      "state": "resolved",
+      "decision": "varied",
+      "variation": "User explicitly rejected merely correcting the citation: cross-referencing which tests cover what is an external/documentation concern and must not be commented about in source code at all. Remove the test-coverage-pointer comment from tests/scanner_integration.rs:80 entirely rather than rewriting it to be accurate. Separately fix the stale tests/scanner/repository.rs reference in .agents/project/testing.md:12 (legitimate doc fix, unaffected by the comment-removal rationale).",
+      "route": "revise",
+      "dispatch": "completed",
+      "outcome": "Removed the test-coverage-pointer comment at the end of tests/scanner_integration.rs entirely, per the user's explicit variation (such cross-referencing commentary does not belong in source code). Separately updated .agents/project/testing.md:12 to cite tests/scanner_integration.rs instead of the deleted tests/scanner/repository.rs. Verified: cargo check clean, full suite 595/595."
+    },
+    {
+      "id": "antigravity-pr-75-AGY-8",
+      "source": "antigravity-pr-75",
+      "severity": "P6",
+      "category": "spec_consistency",
+      "description": "CheckoutManager::create was added as a 6th zero-caller removal during task 6.2 (correcting an original 14 vs 15 count discrepancy in design.md) and is reflected in tasks.md and the PR description, but capabilities.md still lists only 5 zero-caller removals and design.md's own breakdown still sums to 14 while claiming 15.",
+      "evidence": ".specle/specs/restrict-scanner-test-api/capabilities.md:23 (lists only 5 zero-caller removals, omits CheckoutManager::create); design.md:5,9,18-26,60 (claims 15 items, breakdown sums to 14)",
+      "state": "resolved",
+      "decision": "accept",
+      "route": "revise",
+      "dispatch": "completed",
+      "outcome": "Reconciled directly during revise: added CheckoutManager::create to the zero-caller removal listing in capabilities.md and design.md, corrected counts (6 removed outright / 16 total items). No code change required; task 8.7 in tasks.md records this as already done."
+    },
+    {
+      "id": "review-4-f1",
+      "source": "review-4",
+      "severity": "P5",
+      "category": "documentation",
+      "description": "The AGY-8 fix (task 8.7) corrected design.md's zero-caller removal count from 5 to 6 items, but missed two further spots with the same root-cause arithmetic error: design.md's own Test strategy section still said \"5 removed-outright items\", and the overview's claimed total (originally 15, bumped to 16 after adding CheckoutManager::create) never matched the classification table's actual item count. Tracing it further: the original \"15 items\" overview claim was itself always wrong relative to the table's 5+7+1+1=14 items (the exact discrepancy AGY-8 was raised to catch), so bumping it to 16 after adding a 15th item compounded rather than fixed the error.",
+      "evidence": "design.md line (Test strategy section): \"For the 5 removed-outright items\" still unmatched after the table grew to 6 rows; design.md overview claimed 16 total vs the table's actual 6+7+1+1=15 rows",
+      "state": "resolved",
+      "decision": "accept",
+      "route": "revise",
+      "dispatch": "completed",
+      "outcome": "Corrected design.md's overview to state the true original scope (14 items) and the true total after CheckoutManager::create (15, not 16); fixed the stale \"5\" in Test strategy to \"6\"; mirrored the same 14/15 correction in capabilities.md's audit-coverage scenario. Verified: all table rows (15) now match all prose references."
+    },
+    {
+      "id": "review-4-f2",
+      "source": "review-4",
+      "severity": "P5",
+      "category": "maintainability",
+      "description": "review-findings.json ended with no trailing newline, inconsistent with the rest of the repository's text-file convention.",
+      "evidence": "tail -c 1 showed \"}\" with no following newline; git diff showed a \"No newline at end of file\" marker",
+      "state": "resolved",
+      "decision": "accept",
+      "route": "revise",
+      "dispatch": "completed",
+      "outcome": "Added a trailing newline; confirmed the file still parses as valid JSON."
+    },
+    {
+      "id": "review-4-f3",
+      "source": "review-4",
+      "severity": "P5",
+      "category": "test_correctness",
+      "description": "The new CommitData assertion in incremental_publish.rs sliced own_messages[1..own_messages.len()-1], assuming at least 2 messages, but the preceding assertion only checked !own_messages.is_empty(). If a future regression ever caused only 1 message to be published, the slice would panic with a generic Rust slice-index message rather than a clear test-assertion failure.",
+      "evidence": "src/scanner/task/tests/incremental_publish.rs: slice at own_messages[1..own_messages.len() - 1] with only an is_empty() guard beforehand",
+      "state": "resolved",
+      "decision": "accept",
+      "route": "revise",
+      "dispatch": "completed",
+      "outcome": "Strengthened the guard to assert!(own_messages.len() >= 2, ...) with a descriptive message naming the actual count, before the slice. Verified: test still passes."
     }
   ],
   "resolutions": [
     {
       "resolved_at": 1798623338,
-      "source_ids": ["review-1"],
-      "item_ids": ["review-1-f1", "review-1-f2", "review-1-f3", "review-1-f4", "review-1-f5"],
+      "source_ids": [
+        "review-1"
+      ],
+      "item_ids": [
+        "review-1-f1",
+        "review-1-f2",
+        "review-1-f3",
+        "review-1-f4",
+        "review-1-f5"
+      ],
       "outcome": "All 5 findings from review-1 accepted by the user and routed to revise (fixed directly in the selected change restrict-scanner-test-api) following explicit user confirmation of that routing; all 5 dispatches completed and verified against the full quality gate suite (595/595 tests, clippy clean, fmt clean, 17/17 doctests). Note: the revise work for all 5 findings was implemented before this routing decision was explicitly obtained from the user (resolve was not invoked between triage and implementation); the user caught this process gap, and the routing was confirmed retroactively per the user's explicit instruction to accept the completed work as revise.",
       "counts": {
         "total": 5,
@@ -140,9 +317,64 @@
     },
     {
       "resolved_at": 1798627119,
-      "source_ids": ["review-2"],
-      "item_ids": ["review-2-f1", "review-2-f2", "review-2-f3"],
+      "source_ids": [
+        "review-2"
+      ],
+      "item_ids": [
+        "review-2-f1",
+        "review-2-f2",
+        "review-2-f3"
+      ],
       "outcome": "All 3 findings from review-2 accepted by the user, triaged, then routed via resolve to prepare-bugfix (not revise, since these are implementation-only defects with requirements/design/task-plan unaffected, per the revise skill's own stated boundary) following explicit user confirmation of that routing. Dispatched to a linked bugfix sidecar, fix-scanner-test-api-review-findings, which was built test-first, independently verified (595/595 tests, all gates clean), and independently reviewed with APPROVE and zero findings. A third independent review of this parent change then re-verified all 3 fixes directly against the live tree.",
+      "counts": {
+        "total": 3,
+        "accepted": 3,
+        "varied": 0,
+        "no_action": 0,
+        "dispatched": 3,
+        "completed": 3,
+        "pending": 0,
+        "failed": 0
+      }
+    },
+    {
+      "resolved_at": 1798636739,
+      "source_ids": [
+        "antigravity-pr-75"
+      ],
+      "item_ids": [
+        "antigravity-pr-75-AGY-1",
+        "antigravity-pr-75-AGY-2",
+        "antigravity-pr-75-AGY-3",
+        "antigravity-pr-75-AGY-4",
+        "antigravity-pr-75-AGY-5",
+        "antigravity-pr-75-AGY-6",
+        "antigravity-pr-75-AGY-7",
+        "antigravity-pr-75-AGY-8"
+      ],
+      "outcome": "All 8 findings from the antigravity external PR #75 review triaged with the user: 5 accepted as recommended (AGY-1,2,3,4,8), 2 varied (AGY-5: document is_remote instead of removing, remote-repo support imminent; AGY-7: remove the test-coverage comment outright rather than correcting it, plus a separate testing.md doc fix), 1 declined with no action (AGY-6: leave resolve_start_point_on_repo as is). 7 routed to revise and dispatched directly against the committed parent change (no new bugfix sidecar, since every item was implementation/doc-only with no requirements or design impact); AGY-8 was doc-only and reconciled directly during revise. All dispatches completed and verified against the full quality gate suite (595/595 tests, clippy clean, fmt clean, 17/17 doctests).",
+      "counts": {
+        "total": 8,
+        "accepted": 5,
+        "varied": 2,
+        "no_action": 1,
+        "dispatched": 7,
+        "completed": 7,
+        "pending": 0,
+        "failed": 0
+      }
+    },
+    {
+      "resolved_at": 1798637094,
+      "source_ids": [
+        "review-4"
+      ],
+      "item_ids": [
+        "review-4-f1",
+        "review-4-f2",
+        "review-4-f3"
+      ],
+      "outcome": "All 3 recorded findings from review-4 (covering the reviewer's 4 reported issues \u2014 two arithmetic findings sharing the same root cause were merged into review-4-f1) accepted and fixed directly in the selected change restrict-scanner-test-api: design.md/capabilities.md item-count arithmetic corrected (true scope is 14 original + 1 discovered = 15, not the earlier claimed 15 original + 1 = 16), a trailing newline added to review-findings.json, and a stronger length assertion added before the CommitData slice in incremental_publish.rs. All verified against the full quality gate suite (595/595 tests, clippy clean, fmt clean, 17/17 doctests).",
       "counts": {
         "total": 3,
         "accepted": 3,

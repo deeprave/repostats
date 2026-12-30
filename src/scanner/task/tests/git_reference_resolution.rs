@@ -254,23 +254,28 @@ async fn test_scan_from_annotated_tag_peels_to_commit() {
     let repo_path = repo.path().to_path_buf();
 
     // Create an annotated tag, which points at a tag object rather than the
-    // commit directly, unlike a lightweight tag.
-    Command::new("git")
-        .args(["tag", "-a", "v1.0-annotated", "-m", "Annotated release tag"])
-        .current_dir(&repo_path)
-        .output()
-        .unwrap();
+    // commit directly, unlike a lightweight tag. Disable tag.gpgsign so this
+    // doesn't fail or hang on a developer machine with it enabled globally,
+    // and check the command's exit status via run_git rather than discarding
+    // it.
+    run_git(
+        &repo_path,
+        &[
+            "-c",
+            "tag.gpgsign=false",
+            "tag",
+            "-a",
+            "v1.0-annotated",
+            "-m",
+            "Annotated release tag",
+        ],
+    );
 
-    let expected_head_sha = {
-        let scanner_task = ScannerTask::builder_for_tests(
-            "test-scanner".to_string(),
-            repo_path.to_string_lossy().to_string(),
-            repo.clone(),
-        )
-        .with_requirements(ScanRequires::COMMITS)
-        .build();
-        scanner_task.resolve_start_point("HEAD").await.unwrap()
-    };
+    let expected_head_sha = repo
+        .head_commit()
+        .expect("Repository should have a HEAD commit")
+        .id()
+        .to_string();
 
     let scanner_task = ScannerTask::builder_for_tests(
         "test-scanner".to_string(),

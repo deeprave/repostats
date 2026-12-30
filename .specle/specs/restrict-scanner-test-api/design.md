@@ -2,11 +2,11 @@
 
 ## Overview
 
-Resolve the 15 `#[allow(dead_code)]` items in the scanner/checkout-manager surface that `audit-allow-dead-code` deliberately deferred here. The controlling principle for this change: tests must cover *behaviour*, not *implementation*. A method is legitimately retained only if a real production code path reaches it; a test calling the method directly, with no production caller, is not behavioural coverage — it is implementation testing with a `pub` modifier, and is evidence the method is unreachable, not evidence it should be kept.
+Resolve the `#[allow(dead_code)]` items in the scanner/checkout-manager surface that `audit-allow-dead-code` deliberately deferred here: 14 originally identified items (an earlier overview draft miscounted this as 15; the classification below has always enumerated only 14), plus `CheckoutManager::create` (a 15th zero-caller item discovered during build and brought into scope with explicit user confirmation; see tasks.md task 6.2), for 15 items in total. The controlling principle for this change: tests must cover *behaviour*, not *implementation*. A method is legitimately retained only if a real production code path reaches it; a test calling the method directly, with no production caller, is not behavioural coverage — it is implementation testing with a `pub` modifier, and is evidence the method is unreachable, not evidence it should be kept.
 
 Checking every item's actual production callers (not just whether any caller, test or otherwise, exists) against this principle produces a different split than an earlier pass of this design assumed:
 
-1. **Genuinely dead, no callers anywhere** (5 items): remove outright.
+1. **Genuinely dead, no callers anywhere** (6 items): remove outright.
 2. **Dead to production, kept alive only by a test calling the method directly** (7 items): each has a production-code sibling that already does the equivalent job through a different, wired path. Remove the method and its direct-call tests; the sibling's own coverage (existing or to be confirmed) is the real behavioural coverage for that capability.
 3. **Dead to production, but duplicates logic production actually runs inline** (1 item: `resolve_start_point`): the fix is not removal — it is deduplication. Refactor the production caller (`scan_commits_with_query`) to call the standalone method instead of re-implementing the same logic inline. This turns an already-substantial, genuinely valuable test suite into real coverage of the production path, rather than coverage of a dead duplicate.
 4. **Test-only, mis-scoped** (1 item): compiled into production builds but only ever used by test code; should be `#[cfg(test)]`-gated like its sibling `new_with_repository`, not removed.
@@ -21,9 +21,10 @@ An earlier design pass classified group 2 and group 3's items together as "live 
 | --- | --- | --- |
 | `extract_repository_data` | `src/scanner/task/git_ops.rs:148` | No caller in src/ or tests/. |
 | `ScannerTask::new_with_repository` | `src/scanner/task/core.rs:167` | Already `#[cfg(test)]`; zero callers even in test code. |
-| `ScannerTask::is_remote` | `src/scanner/task/core.rs:229` | No caller anywhere. `is_remote_path` is used internally instead. |
+| `ScannerTask::is_remote` | `src/scanner/task/core.rs:229` | No caller anywhere. `is_remote_path` is used internally instead. The `is_remote` field and `is_remote_path` helper are retained (not removed) as deliberate groundwork for imminent remote-repository scanning support; only the accessor method is removed. |
 | `CheckoutManager::render_default` | `src/scanner/checkout/manager.rs:175` | No caller anywhere. `render(Self::DEFAULT_TEMPLATE)` is called directly where needed. |
 | `handle_queue_started_event` | `src/scanner/task/events.rs:85` | No caller anywhere, including tests. |
+| `CheckoutManager::create` | `src/scanner/checkout/manager.rs` | No caller anywhere, including tests; discovered as a 15th zero-caller item during build task 6.2. |
 
 ### Remove — dead to production, superseded by a wired sibling (7 items)
 
@@ -57,7 +58,7 @@ Removing `resolve_revision`, `read_current_file_content`, `cleanup_checkout`, `i
 
 ## Capability impact
 
-- **MODIFIED**: `scanner-test-api-boundary` (new capability from this spec) — once delivered, defines the resolved boundary: 5 removed outright (no callers), 7 removed as dead duplicates of a wired sibling (with their direct-call tests removed and sibling coverage confirmed or added), 1 deduplicated into its production caller (test suite retained, now covering the real path), 1 re-scoped to `#[cfg(test)]`.
+- **MODIFIED**: `scanner-test-api-boundary` (new capability from this spec) — once delivered, defines the resolved boundary: 6 removed outright (no callers), 7 removed as dead duplicates of a wired sibling (with their direct-call tests removed and sibling coverage confirmed or added), 1 deduplicated into its production caller (test suite retained, now covering the real path), 1 re-scoped to `#[cfg(test)]`.
 - No change to any other existing capability record. `dead-code-audit`'s own capability record is not modified — this change fulfils the deferred decision it recorded, it does not alter that record's own requirements.
 
 ## Error handling
@@ -68,7 +69,7 @@ No error-handling changes to any retained/deduplicated method's `ScanResult`/`Ch
 
 - For the 7 "remove — superseded" items: before deleting each method and its direct-call tests, confirm the production sibling already has at least one test exercising it through the real pipeline entry point. If not, add one first (behavioural, through the public scan/checkout/event entry point, not a direct internal call) so the capability stays covered.
 - For `resolve_start_point`: refactor `scan_commits_with_query` to call it; run the existing reference-resolution test suite unchanged afterward to confirm it still passes against the now-real production path.
-- For the 5 removed-outright items: no test callers exist; nothing to adapt.
+- For the 6 removed-outright items: no test callers exist; nothing to adapt.
 - Add `#[cfg(test)]` to `with_all_fields`; confirm its two existing in-module tests still compile and pass.
 - Full quality gate after each change:
   - `cargo check --all-targets --all-features`

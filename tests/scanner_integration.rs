@@ -74,9 +74,3 @@ async fn test_scanner_id_generation() {
         "Different repositories should have different scanner IDs"
     );
 }
-
-// Scanner task initialization, queue publisher creation, notification
-// subscriber creation, local/remote repository handling, commit traversal,
-// scanner event publishing, queue event subscription and shutdown, start
-// point resolution, and merge commit filtering are covered in
-// src/scanner/tests/manager.rs and src/scanner/task/tests/*.rs.

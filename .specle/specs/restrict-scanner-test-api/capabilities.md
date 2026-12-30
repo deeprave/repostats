@@ -9,7 +9,7 @@ New capability record for `.specle/capability/scanner-test-api-boundary.md`, wit
 #### Requirement: Scanner and checkout-manager test/helper surface is audited structurally
 The project SHALL audit the scanner and checkout-manager test/helper API surface as a structural whole, not as isolated methods reviewed independently.
 
-- Scenario: Audit covers the full test-support surface — every one of the 15 flagged items is traced to its actual production callers (not merely any caller, test included), establishing which are genuinely reachable from the real scan/checkout/event pipeline and which are not.
+- Scenario: Audit covers the full test-support surface — every one of the 14 originally flagged items (an earlier design draft miscounted this as 15), plus `CheckoutManager::create` (a 15th zero-caller item discovered during build), is traced to its actual production callers (not merely any caller, test included), establishing which are genuinely reachable from the real scan/checkout/event pipeline and which are not.
 
 #### Requirement: Integration tests depending on non-public access are identified and refactored
 Tests that depend on implementation rather than observable behaviour — calling a method directly with no production caller reaching it — SHALL be identified. Where the method duplicates logic a production path already runs inline, the duplication is removed by wiring the production path to the method, turning the existing test into real behavioural coverage. Where the method is a genuinely unused alternative to a sibling the production path already uses, the method and its direct-call tests are removed rather than kept or rewritten, since there is no behaviour left to refactor a test toward.
@@ -20,7 +20,7 @@ Tests that depend on implementation rather than observable behaviour — calling
 #### Requirement: Unjustified dead code and shortcut helpers are removed
 Dead code, hidden shortcuts, and implementation-coupled helper entry points SHALL be removed where they are no longer justified by a concrete, reviewable need.
 
-- Scenario: An unjustified helper with zero callers anywhere is removed — `extract_repository_data`, `ScannerTask::new_with_repository`, `ScannerTask::is_remote`, `CheckoutManager::render_default`, and `handle_queue_started_event` are removed (zero callers anywhere, including tests).
+- Scenario: An unjustified helper with zero callers anywhere is removed — `extract_repository_data`, `ScannerTask::new_with_repository`, `ScannerTask::is_remote`, `CheckoutManager::render_default`, `handle_queue_started_event`, and `CheckoutManager::create` are removed (zero callers anywhere, including tests). The `is_remote` field and `is_remote_path` helper underlying the removed `is_remote` method are retained, not removed, as deliberate groundwork for imminent remote-repository scanning support; this is documented at their definition rather than treated as dead code.
 - Scenario: An unjustified helper kept alive only by a test calling it directly is removed — `publish_messages`, `cleanup_checkout`, `is_checkout_active`, `subscribe_to_queue_events`, `handle_shutdown_event`, `resolve_revision`, and `read_current_file_content` are removed, each superseded in production by a named sibling (see `design.md`'s classification table), with their direct-call tests removed and the sibling's existing behavioural coverage confirmed.
 
 #### Requirement: Remaining non-public API use is justified case by case
