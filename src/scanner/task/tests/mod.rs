@@ -9,6 +9,7 @@ pub mod diff_analysis;
 pub mod file_extraction;
 pub mod git_reference_resolution;
 pub mod helpers;
+pub mod incremental_publish;
 pub mod requirements;
 pub mod scan_statistics;
 pub mod sha256_repository;

@@ -9,7 +9,7 @@
 ## Organisation
 
 - Unit tests live alongside their modules under `src/`, in `tests` submodules (e.g. `src/scanner/tests/`, `src/scanner/task/tests/`).
-- Top-level integration tests live under `tests/` (e.g. `tests/scanner/repository.rs`).
+- Top-level integration tests live under `tests/` (e.g. `tests/scanner_integration.rs`).
 - Scanner tests commonly build throwaway git fixture repositories (including both SHA-1 and SHA-256 object-format variants — see the `sha256-repository-support` capability record) rather than relying on checked-in fixture data.
 
 ## Quality gates

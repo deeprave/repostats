@@ -1,7 +1,8 @@
 //! Scanner Manager integration tests
 //!
 //! Tests specifically for ScannerManager creation and core manager functionality.
-//! Other scanner functionality is tested in focused modules under tests/scanner/.
+//! Other scanner functionality is tested in `src/scanner/tests/` and
+//! `src/scanner/task/tests/`.
 
 mod common;
 
@@ -73,17 +74,3 @@ async fn test_scanner_id_generation() {
         "Different repositories should have different scanner IDs"
     );
 }
-
-// Scanner task initialization tests moved to tests/scanner/tasks.rs
-// Queue publisher creation tests moved to tests/scanner/tasks.rs
-// Notification subscriber creation tests moved to tests/scanner/tasks.rs
-// Local repository opening tests moved to tests/scanner/repository.rs
-// Remote repository support tests moved to tests/scanner/repository.rs
-// Commit traversal and message creation tests moved to tests/scanner/messaging.rs
-// Queue message publishing tests moved to tests/scanner/messaging.rs
-// Scanner event publishing tests moved to tests/scanner/messaging.rs
-// Scanner queue event subscription tests moved to tests/scanner/tasks.rs
-// Scanner shutdown tests moved to tests/scanner/tasks.rs
-// Start point resolution tests moved to tests/scanner/repository.rs
-// Content reconstruction API tests moved to tests/scanner/repository.rs
-// Merge commit filtering tests moved to tests/scanner/commit_processing.rs

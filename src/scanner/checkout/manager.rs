@@ -77,7 +77,7 @@ impl TemplateVars {
     }
 
     /// Create TemplateVars with optional values for all fields (None uses defaults)
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn with_all_fields(
         commit_id: String,
         sha256: String,
@@ -170,12 +170,6 @@ impl TemplateVars {
 
         Ok(resolved.to_string())
     }
-
-    /// Render with default template if none provided
-    #[allow(dead_code)]
-    pub fn render_default(&self) -> CheckoutResult<String> {
-        self.render(Self::DEFAULT_TEMPLATE)
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -222,12 +216,6 @@ impl crate::core::error_handling::ContextualError for CheckoutError {
 }
 
 impl CheckoutManager {
-    /// Create a CheckoutManager with default settings
-    #[allow(dead_code)]
-    pub async fn create() -> Self {
-        Self::default()
-    }
-
     /// Create a new directory-only checkout manager
     /// After refactoring: No longer requires repository path - focuses on directory management only
     pub fn new(checkout_template: String, force_overwrite: bool) -> Self {
@@ -309,19 +297,6 @@ impl CheckoutManager {
         }
     }
 
-    /// Clean up a specific checkout directory
-    #[allow(dead_code)]
-    pub fn cleanup_checkout(&mut self, checkout_id: &str) -> CheckoutResult<()> {
-        if let Some(checkout_path) = self.active_checkouts.remove(checkout_id) {
-            if !self.keep_files && checkout_path.exists() {
-                std::fs::remove_dir_all(&checkout_path).map_err(|e| CheckoutError::Io {
-                    message: e.to_string(),
-                })?;
-            }
-        }
-        Ok(())
-    }
-
     /// Clean up all active checkouts
     pub fn cleanup_all(&mut self) -> CheckoutResult<()> {
         if !self.keep_files {
@@ -341,12 +316,6 @@ impl CheckoutManager {
     /// Get the number of active checkouts
     pub fn active_checkout_count(&self) -> usize {
         self.active_checkouts.len()
-    }
-
-    /// Check if a checkout is active
-    #[allow(dead_code)]
-    pub fn is_checkout_active(&self, checkout_id: &str) -> bool {
-        self.active_checkouts.contains_key(checkout_id)
     }
 }
 
@@ -517,9 +486,9 @@ mod tests {
         );
 
         // Verify it's tracked as an active checkout
-        let checkout_id = format!("{}-{}", vars.scanner_id, vars.commit_id);
-        assert!(
-            manager.is_checkout_active(&checkout_id),
+        assert_eq!(
+            manager.active_checkout_count(),
+            1,
             "Should track as active checkout"
         );
 
@@ -639,9 +608,9 @@ mod tests {
         );
 
         // Verify it's tracked as an active checkout
-        let checkout_id = format!("{}-{}", vars.scanner_id, vars.commit_id);
-        assert!(
-            manager.is_checkout_active(&checkout_id),
+        assert_eq!(
+            manager.active_checkout_count(),
+            1,
             "Should track as active checkout"
         );
 

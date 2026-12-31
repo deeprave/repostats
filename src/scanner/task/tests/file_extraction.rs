@@ -3,7 +3,7 @@
 //! Tests for extracting commit files to directories - Git operations moved from CheckoutManager
 
 use super::super::*;
-use crate::scanner::task::tests::helpers::{commit_all, init_test_git_repo, run_git};
+use crate::scanner::task::tests::helpers::{commit_all, init_test_git_repo};
 use serial_test::serial;
 use tempfile::TempDir;
 
@@ -245,63 +245,4 @@ async fn test_extract_files_creates_full_checkout_paths() {
             "checkout_path logic produces correct full file path"
         );
     }
-}
-
-#[tokio::test]
-#[serial]
-async fn test_resolve_revision_method() {
-    // TDD test for resolve_revision method moved from CheckoutManager to ScannerTask
-    let temp_dir = TempDir::new().unwrap();
-    let repo_path = temp_dir.path();
-
-    // Create a test repository with multiple commits and a tag
-    init_test_git_repo(repo_path);
-
-    // Create first commit
-    std::fs::write(repo_path.join("file1.txt"), "content1").unwrap();
-    commit_all(repo_path, "First commit");
-
-    // Create a tag
-    run_git(repo_path, &["tag", "v1.0"]);
-
-    // Create second commit
-    std::fs::write(repo_path.join("file2.txt"), "content2").unwrap();
-    commit_all(repo_path, "Second commit");
-
-    // Create ScannerTask
-    let repo = gix::open(repo_path).unwrap();
-    let expected_hex_len = repo.object_hash().len_in_hex();
-    let scanner_task = ScannerTask::builder_for_tests(
-        "test-scanner".to_string(),
-        repo_path.to_string_lossy().to_string(),
-        repo,
-    )
-    .build();
-
-    // TEST: This should fail because resolve_revision doesn't exist yet
-    // Test resolving HEAD
-    let head_sha = scanner_task.resolve_revision(Some("HEAD")).await.unwrap();
-    assert_eq!(
-        head_sha.len(),
-        expected_hex_len,
-        "Should return a full-length SHA"
-    );
-
-    // Test resolving tag
-    let tag_sha = scanner_task.resolve_revision(Some("v1.0")).await.unwrap();
-    assert_eq!(
-        tag_sha.len(),
-        expected_hex_len,
-        "Should return a full-length SHA for tag"
-    );
-
-    // Test resolving with None (should default to HEAD)
-    let default_sha = scanner_task.resolve_revision(None).await.unwrap();
-    assert_eq!(default_sha, head_sha, "None should resolve to HEAD");
-
-    // Test different SHAs for different revisions
-    assert_ne!(
-        head_sha, tag_sha,
-        "HEAD and v1.0 should be different commits"
-    );
 }

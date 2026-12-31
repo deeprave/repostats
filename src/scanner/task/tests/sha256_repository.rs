@@ -217,8 +217,9 @@ async fn test_diff_analysis_sha256() {
     }
 }
 
-/// File content extraction from a SHA-256 repository returns the correct
-/// content for a file as of a specific commit.
+/// File content extraction from a SHA-256 repository, through the real
+/// production checkout path (`extract_commit_files_to_directory`), returns
+/// the correct content for a file as of a specific commit.
 #[tokio::test]
 #[serial]
 async fn test_file_content_extraction_sha256() {
@@ -231,6 +232,7 @@ async fn test_file_content_extraction_sha256() {
     commit_all(repo_path, "Add README");
 
     let repo = gix::open(repo_path).unwrap();
+    let head_sha = repo.head_commit().unwrap().id().to_string();
     let scanner_task = ScannerTask::builder_for_tests(
         "test-scanner-sha256".to_string(),
         repo_path.to_string_lossy().to_string(),
@@ -238,18 +240,18 @@ async fn test_file_content_extraction_sha256() {
     )
     .build();
 
-    let head_sha = scanner_task.resolve_start_point("HEAD").await.unwrap();
-    assert_eq!(
-        head_sha.len(),
-        64,
-        "resolve_start_point should return the full 64-character SHA-256 hex id"
-    );
-
-    let content = scanner_task
-        .read_current_file_content("README.md", &head_sha)
+    let extract_dir = TempDir::new().unwrap();
+    let files_extracted = scanner_task
+        .extract_commit_files_to_directory(&head_sha, extract_dir.path(), None)
         .await
         .unwrap();
 
+    assert_eq!(
+        files_extracted, 1,
+        "Should extract exactly the one committed file"
+    );
+
+    let content = std::fs::read_to_string(extract_dir.path().join("README.md")).unwrap();
     assert_eq!(
         content, "# SHA-256 test content",
         "Extracted file content should match what was committed"

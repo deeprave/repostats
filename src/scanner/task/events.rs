@@ -3,11 +3,7 @@
 //! Event and notification-related operations for scanner lifecycle management.
 
 use super::core::ScannerTask;
-#[cfg(test)]
-use crate::notifications::api::SystemEvent;
-use crate::notifications::api::{
-    Event, EventFilter, EventReceiver, QueueEventType, ScanEvent, ScanEventType, SystemEventType,
-};
+use crate::notifications::api::{Event, EventFilter, EventReceiver, ScanEvent, ScanEventType};
 use crate::scanner::error::{ScanError, ScanResult};
 use std::time::SystemTime;
 
@@ -60,103 +56,5 @@ impl ScannerTask {
             })?;
 
         Ok(())
-    }
-
-    /// Subscribe to queue events to trigger scanning operations
-    #[allow(dead_code)]
-    pub async fn subscribe_to_queue_events(&self) -> ScanResult<EventReceiver> {
-        let mut notification_manager = self.notification_manager.lock().await;
-
-        // Subscribe to queue events only
-        let receiver = notification_manager
-            .subscribe(
-                format!("scanner-{}", self.scanner_id()),
-                EventFilter::QueueOnly,
-                "scanner-queue-subscription".to_string(),
-            )
-            .map_err(|e| ScanError::Io {
-                message: format!("Failed to subscribe to queue events: {}", e),
-            })?;
-
-        Ok(receiver)
-    }
-
-    /// Handle queue started events and trigger scanning operations
-    #[allow(dead_code)]
-    pub async fn handle_queue_started_event(
-        &self,
-        mut receiver: EventReceiver,
-        timeout: std::time::Duration,
-    ) -> ScanResult<bool> {
-        // Wait for a queue started event
-        tokio::select! {
-            event_result = receiver.recv() => {
-                match event_result {
-                    Some(Event::Queue(queue_event)) => {
-                        if queue_event.event_type == QueueEventType::Started {
-                            // Queue started - trigger scanning operation with incremental publishing
-                            self.scan_commits_and_publish_incrementally().await?;
-                            return Ok(true);
-                        }
-                        Ok(false)
-                    },
-                    Some(_) => Ok(false), // Not a queue event
-                    None => Ok(false), // Channel closed
-                }
-            },
-            _ = tokio::time::sleep(timeout) => {
-                // Timeout reached
-                Ok(false)
-            }
-        }
-    }
-
-    /// Handle scanner shutdown via system events
-    #[allow(dead_code)]
-    pub async fn handle_shutdown_event(&self, timeout: std::time::Duration) -> ScanResult<bool> {
-        let mut notification_manager = self.notification_manager.lock().await;
-
-        // Only publish shutdown event for testing - prevent production side effects
-        #[cfg(test)]
-        {
-            let shutdown_event = Event::System(SystemEvent::new(SystemEventType::Shutdown));
-            let _ = notification_manager.publish(shutdown_event).await;
-        }
-
-        // Subscribe to system events to listen for shutdown
-        let mut receiver = notification_manager
-            .subscribe(
-                format!("scanner-shutdown-{}", self.scanner_id()),
-                EventFilter::SystemOnly,
-                "scanner-shutdown-subscription".to_string(),
-            )
-            .map_err(|e| ScanError::Io {
-                message: format!("Failed to subscribe to system events: {}", e),
-            })?;
-
-        // Wait for shutdown event with timeout
-        tokio::select! {
-            event_result = receiver.recv() => {
-                match event_result {
-                    Some(Event::System(system_event)) => {
-                        if system_event.event_type == SystemEventType::Shutdown {
-                            // Publish final scanner event before shutdown
-                            let _ = self.publish_scanner_event(
-                                ScanEventType::Completed,
-                                Some("Scanner shutting down gracefully".to_string())
-                            ).await;
-                            return Ok(true);
-                        }
-                        Ok(false)
-                    },
-                    Some(_) => Ok(false), // Not a system event
-                    None => Ok(false), // Channel closed
-                }
-            },
-            _ = tokio::time::sleep(timeout) => {
-                // Timeout reached - no shutdown event received
-                Ok(false)
-            }
-        }
     }
 }

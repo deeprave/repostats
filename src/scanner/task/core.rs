@@ -20,7 +20,12 @@ pub struct ScannerTask {
     repository_path: String,
     /// Git repository instance
     repository: gix::ThreadSafeRepository,
-    /// Flag indicating if this is a remote repository
+    /// Flag indicating if this is a remote repository.
+    ///
+    /// Currently read only by the `Debug` impl below; no behavioural logic
+    /// branches on it yet. Retained deliberately (not dead code) as
+    /// groundwork for upcoming remote-repository scanning support, rather
+    /// than removed and reintroduced later.
     is_remote: bool,
     /// Combined requirements from all active plugins
     requirements: ScanRequires,
@@ -162,18 +167,11 @@ impl ScannerTaskBuilder {
 }
 
 impl ScannerTask {
-    /// Create a new ScannerTask with repository (for test compatibility)
-    #[cfg(test)]
-    #[allow(dead_code)]
-    pub fn new_with_repository(
-        scanner_id: String,
-        repository_path: String,
-        repository: gix::Repository,
-    ) -> Self {
-        Self::builder_for_tests(scanner_id, repository_path, repository).build()
-    }
-
-    /// Determine if a repository path represents a remote repository
+    /// Determine if a repository path represents a remote repository.
+    ///
+    /// Only used to populate the `is_remote` field (see its own doc comment
+    /// for why that field is retained despite having no behavioural reader
+    /// today).
     fn is_remote_path(path: &str) -> bool {
         // Check for explicit URL schemes (git, http, ssh, etc.)
         if path.contains("://") {
@@ -223,12 +221,6 @@ impl ScannerTask {
     /// Get the requirements for this scanner task
     pub fn requirements(&self) -> ScanRequires {
         self.requirements
-    }
-
-    /// Check if this is a remote repository
-    #[allow(dead_code)]
-    pub fn is_remote(&self) -> bool {
-        self.is_remote
     }
 
     /// Get reference to the checkout manager if available

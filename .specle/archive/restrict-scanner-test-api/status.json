@@ -1,0 +1,41 @@
+{
+  "$schema": "specle://schemas/change-status/1.0",
+  "kind": "change",
+  "status": "complete",
+  "created_at": 1798076411,
+  "updated_at": 1798637448,
+  "activated_at": 1798086170,
+  "progress": {
+    "tasks_completed": 45,
+    "tasks_total": 45
+  },
+  "verification": {
+    "status": "pass"
+  },
+  "review": {
+    "status": "pass"
+  },
+  "delivery": {
+    "model": "upstream-branch",
+    "remote": "origin",
+    "head_branch": "chore/restrict-scanner-test-api",
+    "target_branch": "main",
+    "pull_request": "https://github.com/deeprave/repostats/pull/75",
+    "commit": "3642a3f",
+    "event": "pull_request_updated",
+    "completion": {
+      "reference": "https://github.com/deeprave/repostats/pull/75",
+      "head_branch": "chore/restrict-scanner-test-api",
+      "target_branch": "main"
+    }
+  },
+  "relationships": [
+    {
+      "name": "fix-scanner-test-api-review-findings",
+      "type": "bugfix",
+      "delivery": "with-related-change"
+    }
+  ],
+  "dependencies": [],
+  "archived_at": 1798681831
+}
