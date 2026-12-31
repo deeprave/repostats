@@ -1,7 +1,7 @@
 {
   "$schema": "specle://schemas/change-status/1.0",
   "kind": "bugfix",
-  "status": "committed",
+  "status": "complete",
   "created_at": 1798626139,
   "updated_at": 1798628250,
   "activated_at": 1798626363,
@@ -21,7 +21,12 @@
     "head_branch": "chore/restrict-scanner-test-api",
     "target_branch": "main",
     "pull_request": "https://github.com/deeprave/repostats/pull/75",
-    "event": "pull_request_opened"
+    "event": "pull_request_opened",
+    "completion": {
+      "reference": "https://github.com/deeprave/repostats/pull/75",
+      "head_branch": "chore/restrict-scanner-test-api",
+      "target_branch": "main"
+    }
   },
   "relationships": [
     {
@@ -30,5 +35,6 @@
       "delivery": "with-related-change"
     }
   ],
-  "dependencies": []
+  "dependencies": [],
+  "archived_at": 1798681831
 }
