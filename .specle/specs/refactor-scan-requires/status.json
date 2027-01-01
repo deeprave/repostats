@@ -1,7 +1,7 @@
 {
   "$schema": "specle://schemas/change-status/1.0",
   "kind": "refactor",
-  "status": "approved",
+  "status": "committed",
   "created_at": 1798786574,
   "activated_at": 1798786783,
   "progress": {},
@@ -11,7 +11,13 @@
   "review": {
     "status": "pass"
   },
-  "delivery": null,
+  "delivery": {
+    "model": "branch-and-pull-request",
+    "head_branch": "refactor/scan-requires-to-core",
+    "target_branch": "main",
+    "pull_request": "https://github.com/deeprave/repostats/pull/76",
+    "commit": "c357fbf"
+  },
   "relationships": [
     {
       "name": "add-repostats-orchestrator",
@@ -21,5 +27,5 @@
     }
   ],
   "dependencies": [],
-  "updated_at": 1798787283
+  "updated_at": 1798787391
 }
