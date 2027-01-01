@@ -1,0 +1,12 @@
+{
+  "$schema": "specle://schemas/review-findings/1.0",
+  "sources": [
+    {
+      "id": "internal-review-1",
+      "system": "internal",
+      "kind": "independent-agent-review",
+      "reviewed_at": 1798787278
+    }
+  ],
+  "items": []
+}

@@ -251,7 +251,7 @@ impl PluginManager {
     async fn get_plugin_requirements(
         &self,
         plugin_name: &str,
-    ) -> Option<crate::scanner::types::ScanRequires> {
+    ) -> Option<crate::core::requirements::ScanRequires> {
         self.with_plugin(plugin_name, |plugin| plugin.requirements())
             .await
     }
@@ -375,8 +375,8 @@ impl PluginManager {
     }
 
     /// Get combined requirements from all active plugins
-    pub async fn get_combined_requirements(&self) -> crate::scanner::types::ScanRequires {
-        use crate::scanner::types::ScanRequires;
+    pub async fn get_combined_requirements(&self) -> crate::core::requirements::ScanRequires {
+        use crate::core::requirements::ScanRequires;
 
         let registry = self.registry().inner().read().await;
         let mut combined = ScanRequires::NONE;
@@ -1054,10 +1054,10 @@ impl PluginStopSummary {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::requirements::ScanRequires;
     use crate::plugin::args::PluginConfig;
     use crate::plugin::traits::*;
     use crate::plugin::types::PluginType;
-    use crate::scanner::types::ScanRequires;
 
     // Mock plugin for testing
     #[derive(Debug)]

@@ -11,6 +11,7 @@ pub mod manager;
 pub mod traits;
 
 use crate::builtin;
+use crate::core::requirements::ScanRequires;
 use crate::notifications::api::{AsyncNotificationManager, EventFilter};
 use crate::plugin::api::Plugin;
 use crate::plugin::api::PluginConfig;
@@ -20,7 +21,6 @@ use crate::plugin::builtin::output::manager::OutputPipeline;
 use crate::plugin::builtin::output::traits::{ExportFormat, OutputDestination};
 use crate::plugin::error::{PluginError, PluginResult};
 use crate::plugin::types::{PluginInfo, PluginType};
-use crate::scanner::types::ScanRequires;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::Mutex;

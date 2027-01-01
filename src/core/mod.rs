@@ -7,6 +7,7 @@ pub mod error_handling;
 pub mod logging;
 pub mod pattern_parser;
 pub mod query;
+pub mod requirements;
 pub mod retry;
 pub mod shutdown;
 pub mod strings;

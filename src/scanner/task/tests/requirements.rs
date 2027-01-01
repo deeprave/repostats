@@ -4,7 +4,7 @@
 
 use super::helpers::*;
 // Removed unused import: super::super::*
-use crate::scanner::types::ScanRequires;
+use crate::core::requirements::ScanRequires;
 
 #[test]
 fn test_requirements_dependency_resolution() {

@@ -382,7 +382,7 @@ async fn test_commit_traversal_and_message_creation() {
         let repo_id = manager.get_unique_repo_id(&repo).unwrap();
         let scanner_id = manager.generate_scanner_id(&repo_id).unwrap();
 
-        use crate::scanner::types::ScanRequires;
+        use crate::core::requirements::ScanRequires;
         // Create test queue publisher and notification manager
         let queue_service = crate::queue::api::get_queue_service();
         let test_publisher = queue_service

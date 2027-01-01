@@ -4,8 +4,9 @@
 
 use super::super::*;
 use crate::core::query::QueryParams;
+use crate::core::requirements::ScanRequires;
 use crate::scanner::tests::helpers::{collect_scan_messages, count_commit_messages};
-use crate::scanner::types::{ScanMessage, ScanRequires};
+use crate::scanner::types::ScanMessage;
 use std::process::{Command, Output};
 use tempfile::TempDir;
 

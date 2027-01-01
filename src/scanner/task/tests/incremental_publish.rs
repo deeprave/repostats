@@ -5,10 +5,11 @@
 //! end (publish -> real queue -> consumer), rather than the test-only
 //! streaming-callback helpers used elsewhere that bypass `publish_message`.
 
+use crate::core::requirements::ScanRequires;
 use crate::queue::api::get_queue_service;
 use crate::scanner::task::core::ScannerTask;
 use crate::scanner::task::tests::helpers::create_test_repository;
-use crate::scanner::types::{ScanMessage, ScanRequires};
+use crate::scanner::types::ScanMessage;
 
 #[tokio::test]
 async fn test_scan_commits_and_publish_incrementally_reaches_real_queue() {

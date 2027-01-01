@@ -3,7 +3,7 @@
 //! This module contains the core data structures used throughout
 //! the plugin system for metadata, configuration, and plugin management.
 
-use crate::scanner::types::ScanRequires;
+use crate::core::requirements::ScanRequires;
 
 /// Plugin metadata information
 #[derive(Debug, Clone, PartialEq)]

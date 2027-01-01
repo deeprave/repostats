@@ -10,6 +10,7 @@ use std::sync::Arc;
 use tokio::sync::{oneshot, Mutex};
 
 use crate::builtin;
+use crate::core::requirements::ScanRequires;
 use crate::notifications::api::AsyncNotificationManager;
 use crate::plugin::api::{ConsumerPlugin, Plugin};
 use crate::plugin::api::{PluginError, PluginResult};
@@ -17,7 +18,6 @@ use crate::plugin::args::PluginConfig;
 use crate::plugin::error_handling::log_plugin_error_with_context;
 use crate::plugin::types::{PluginInfo, PluginType};
 use crate::queue::api::QueueConsumer;
-use crate::scanner::api::ScanRequires;
 
 /// Standard output formats for dump
 #[derive(Debug, Clone, Copy, PartialEq)]
