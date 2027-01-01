@@ -5,7 +5,8 @@
 use super::super::*;
 use super::helpers::*;
 use crate::core::query::QueryParams;
-use crate::scanner::types::{ScanMessage, ScanRequires};
+use crate::core::requirements::ScanRequires;
+use crate::scanner::types::ScanMessage;
 use serial_test::serial;
 use std::process::Command;
 use tempfile::TempDir;

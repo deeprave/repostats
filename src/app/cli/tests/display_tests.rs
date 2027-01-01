@@ -4,8 +4,8 @@
 //! plugin table formatting, validation, and output handling.
 
 use crate::app::cli::display::*;
+use crate::core::requirements::ScanRequires;
 use crate::plugin::types::{PluginInfo, PluginType};
-use crate::scanner::types::ScanRequires;
 
 fn create_test_plugin(name: &str, description: &str, functions: Vec<&str>) -> PluginInfo {
     PluginInfo {

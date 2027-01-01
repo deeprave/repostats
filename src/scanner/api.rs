@@ -15,4 +15,4 @@ pub use crate::scanner::error::{ScanError, ScanResult};
 
 // Core data types and structures
 #[allow(unused_imports)]
-pub use crate::scanner::types::{ScanMessage, ScanRequires, ScanStats};
+pub use crate::scanner::types::{ScanMessage, ScanStats};

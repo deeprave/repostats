@@ -4,8 +4,9 @@
 
 // Removed unused import: super::helpers::*
 use super::super::*;
+use crate::core::requirements::ScanRequires;
 use crate::scanner::task::tests::helpers::{commit_all, init_test_git_repo, run_git};
-use crate::scanner::types::{ChangeType, ScanMessage, ScanRequires};
+use crate::scanner::types::{ChangeType, ScanMessage};
 use serial_test::serial;
 use tempfile::TempDir;
 

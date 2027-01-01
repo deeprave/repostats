@@ -129,7 +129,7 @@ impl PluginService {
     }
 
     /// Return combined scan requirements for the active plugin set.
-    pub async fn combined_requirements(self) -> crate::scanner::types::ScanRequires {
+    pub async fn combined_requirements(self) -> crate::core::requirements::ScanRequires {
         let manager = PLUGIN_SERVICE.lock().await;
         manager.get_combined_requirements().await
     }

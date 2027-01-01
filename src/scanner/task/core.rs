@@ -3,9 +3,9 @@
 //! Core ScannerTask struct and basic methods including constructors and accessors.
 
 use crate::core::query::QueryParams;
+use crate::core::requirements::ScanRequires;
 use crate::notifications::api::{get_notification_service_arc, AsyncNotificationManager};
 use crate::queue::api::QueuePublisher;
-use crate::scanner::types::ScanRequires;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Mutex as TokioMutex;
 

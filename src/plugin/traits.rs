@@ -16,12 +16,12 @@
 //!
 //! Plugins do NOT control scanners, manage queues, or handle system functions.
 
+use crate::core::requirements::ScanRequires;
 use crate::notifications::api::AsyncNotificationManager;
 use crate::plugin::args::PluginConfig;
 use crate::plugin::error::PluginResult;
 use crate::plugin::types::{PluginInfo, PluginType};
 use crate::queue::api::QueueConsumer;
-use crate::scanner::types::ScanRequires;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 

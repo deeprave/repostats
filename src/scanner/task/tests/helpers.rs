@@ -4,7 +4,7 @@
 
 use super::super::*;
 // Removed unused imports: QueryParams, collect_scan_messages, count_commit_messages
-use crate::scanner::types::ScanRequires;
+use crate::core::requirements::ScanRequires;
 use std::path::Path;
 use std::process::Command;
 use tempfile::TempDir;
